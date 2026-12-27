@@ -296,6 +296,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
                 Top = place.Top,
                 Width = place.Width,
                 Height = place.Height,
+                Topmost = true, // Or Windows may put it behind the app.
             };
             cover.ContentRendered += (_, _) => isShown.Set();
             cover.Show();
