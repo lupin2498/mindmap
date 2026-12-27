@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           # Exact, because another compiler gives another exe. See PathMap in MindFlow.csproj.
           dotnet-version: 10.0.405
@@ -29,7 +29,7 @@ jobs:
       - name: Show the hashes
         working-directory: dist
         run: sha256sum * | sed 's/^/::notice::/'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: MindFlow
           path: dist
@@ -48,11 +48,11 @@ jobs:
       MINDFLOW_SCREENSHOTS: ${{ github.workspace }}\screenshots
       MINDFLOW_REPORT: ${{ github.workspace }}\report.txt
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.405
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: MindFlow
           path: dist
@@ -92,7 +92,7 @@ jobs:
       - name: Show the measurements
         if: always()
         run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT | ForEach-Object { "::notice::$_" } }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: Screenshots ${{ matrix.os }}

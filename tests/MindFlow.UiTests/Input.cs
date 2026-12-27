@@ -56,10 +56,12 @@ internal static class Input
         Settle();
     }
 
+    /// <summary>Has Windows act as if there were a touch screen. Programs look for one when they start.</summary>
+    public static void ConnectTouchScreen() => Check(InitializeTouchInjection(10, 3));
+
     /// <summary>Moves one or more fingers at the same time.</summary>
     public static void Swipe(params (Point From, Point To)[] fingers)
     {
-        Check(InitializeTouchInjection(10, 3));
         Touch(PointerDown | InRange | InContact, 0);
         for (int i = 1; i <= Steps; i++) Touch(PointerUpdate | InRange | InContact, i);
         Touch(PointerUp, Steps);

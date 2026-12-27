@@ -100,6 +100,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     [Fact]
     public void Touch_drags_topics_and_pinches()
     {
+        Input.ConnectTouchScreen();
         using var app = new RunningApp();
         MindMapDoc doc = app.CreateMap("Touch");
         Input.Press(Key.Tab);
@@ -288,7 +289,14 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         using var isShown = new ManualResetEventSlim();
         var thread = new Thread(() =>
         {
-            var cover = new Window { Title = "Cover", Left = place.Left, Top = place.Top, Width = place.Width, Height = place.Height };
+            var cover = new Window
+            {
+                Content = "Another program",
+                Left = place.Left,
+                Top = place.Top,
+                Width = place.Width,
+                Height = place.Height,
+            };
             cover.ContentRendered += (_, _) => isShown.Set();
             cover.Show();
             dispatcher = cover.Dispatcher;
