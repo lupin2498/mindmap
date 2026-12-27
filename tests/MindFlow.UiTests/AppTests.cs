@@ -175,7 +175,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         using var app = new RunningApp();
         RunBehindOtherWindow(app.Bounds, () =>
         {
-            Assert.False(app.IsInFront);
+            Becomes(false, () => app.IsInFront);
             Assert.Equal(0, StartAgain());
             Becomes(true, () => app.IsInFront);
         });

@@ -11,7 +11,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using MindFlow.Data;
 using MindFlow.Editor;
-using MindFlow.Localization;
 using MindFlow.Model;
 using Xunit;
 
