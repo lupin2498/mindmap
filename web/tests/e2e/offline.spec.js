@@ -210,3 +210,52 @@ test('opens a stored map after a new version', async ({ site, page }) => {
   await expect(page).toHaveTitle('Sample - MindFlow');
   expect(await app.stored('sample-id')).toEqual(sampleMap());
 });
+
+for (let part = 1; part <= 5; part++) {
+  test(`what happens on the first visit ${part}`, async ({ site, browser }) => {
+    test.setTimeout(100_000);
+    /** @type {Map<string, number>} */
+    const seen = new Map();
+    const end = Date.now() + 45_000;
+    for (let i = 0; i < 60 && Date.now() < end; i++) {
+      const context = await browser.newContext({ locale: 'vi-VN' });
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        const { serviceWorker } = navigator;
+        const all = /** @type {any} */ (window);
+        all.trace = [];
+        const note = (/** @type {string} */ what) => {
+          const { installing, waiting, active } = all.registration ?? {};
+          const states = [installing, waiting, active, serviceWorker.controller].map((w) => w?.state ?? '-');
+          all.trace.push(`${what} ${states.join('/')}${waiting && waiting === active ? ' same' : ''}`);
+        };
+        const register = serviceWorker.register.bind(serviceWorker);
+        serviceWorker.register = async (url) => {
+          all.registration = await register(url);
+          note('registered');
+          all.registration.addEventListener('updatefound', () => {
+            note('found');
+            const worker = all.registration.installing;
+            worker?.addEventListener('statechange', () => note(`is ${worker.state}`));
+          });
+          return all.registration;
+        };
+        serviceWorker.addEventListener('controllerchange', () => note('controller'));
+        setTimeout(() => note('end'), 700);
+      });
+      await page.goto(site.url);
+      await isKept(page);
+      await page.waitForTimeout(700);
+      const result = await page.evaluate(() => {
+        const message = document.querySelector('#message.shown')?.textContent?.replace(/\s+/g, ' ').trim();
+        return `${message ? `MESSAGE "${message}" ` : ''}${/** @type {any} */ (window).trace.join(' > ')}`;
+      });
+      seen.set(result, (seen.get(result) ?? 0) + 1);
+      await context.close();
+    }
+    const lines = [...seen].sort(
+      ([a, m], [b, n]) => Number(b.startsWith('M')) - Number(a.startsWith('M')) || n - m,
+    );
+    for (const [trace, count] of lines.slice(0, 2)) console.log(`\n::notice::x${count} ${trace}`);
+  });
+}
