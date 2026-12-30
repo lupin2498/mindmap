@@ -127,40 +127,46 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     public void Touch_statistics()
     {
         Input.ConnectTouchScreen();
-        using var app = new RunningApp();
-        MindMapDoc doc = app.CreateMap("Touch");
-        Input.Press(Key.Tab);
-        app.Answer("One");
-        Becomes("Central Topic(One)", () => Outline(doc));
-        foreach (ProcessPriorityClass priority in new[] { ProcessPriorityClass.Normal, ProcessPriorityClass.High })
+        int rounds = 0, moved = 0;
+        long longest = 0;
+        string failures = "";
+        var all = Stopwatch.StartNew();
+        while (all.Elapsed.TotalSeconds < 270)
         {
-            Process.GetCurrentProcess().PriorityClass = priority;
-            int moved = 0;
-            long longest = 0;
-            string failures = "";
-            var all = Stopwatch.StartNew();
-            for (int i = 0; i < 40 && all.Elapsed.TotalSeconds < 120; i++)
+            rounds++;
+            var age = Stopwatch.StartNew();
+            using var app = new RunningApp();
+            MindMapDoc doc = app.CreateMap("Touch");
+            Input.Press(Key.Tab);
+            app.Answer("One");
+            Becomes("Central Topic(One)", () => Outline(doc));
+            Input.Press(Key.Left);
+            Becomes("Central Topic", () => app.SelectedTopic);
+            string tries = "";
+            for (int i = 1; i <= 3; i++)
             {
-                double before = Load(doc).Root.Children[0].OffsetY;
                 Point at = app.TopicAt(Load(doc), "One");
-                Input.Swipe((at, at + new Vector(0, i % 2 == 0 ? -90 : 90)));
+                long started = age.ElapsedMilliseconds;
+                Input.Swipe((at, at - new Vector(0, 90)));
+                long pause = Input.LongestPause;
                 var time = Stopwatch.StartNew();
-                while (time.Elapsed.TotalSeconds < 4 && Load(doc).Root.Children[0].OffsetY == before) Thread.Sleep(50);
-                if (Load(doc).Root.Children[0].OffsetY != before)
+                while (time.Elapsed.TotalSeconds < 5 && Load(doc).Root.Children[0].OffsetY == 0) Thread.Sleep(50);
+                if (Load(doc).Root.Children[0].OffsetY != 0)
                 {
-                    moved++;
-                    longest = Math.Max(longest, Input.LongestPause);
-                    continue;
+                    if (i == 1) moved++;
+                    if (i == 1) longest = Math.Max(longest, pause);
+                    else tries += $" try {i} moved after {time.ElapsedMilliseconds} ms";
+                    break;
                 }
 
-                failures += $"; #{i}: pause {Input.LongestPause} ms, selected {app.SelectedTopic}, in front {app.IsInFront}, "
-                    + $"menu {app.HasMenu}";
-                Input.Press(Key.Escape);
-                Input.Press(Key.Escape);
+                tries += $" try {i} at {started} ms with pause {pause} ms: selected {app.SelectedTopic}, "
+                    + $"zoom {app.Zoom}, in front {app.IsInFront}, menu {app.HasMenu};";
             }
 
-            Report($"{priority}: {moved} moved with pauses up to {longest} ms{failures}");
+            if (tries != "") failures += $" | round {rounds}{tries}";
         }
+
+        Report($"{moved} of {rounds} moved at once with pauses up to {longest} ms{failures}");
     }
 
     [Fact]
