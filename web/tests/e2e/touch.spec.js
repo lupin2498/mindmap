@@ -1,0 +1,197 @@
+import { devices } from '@playwright/test';
+import { sampleMap } from '../unit/maps.js';
+import { expect, test } from './app.js';
+
+/** @import { CDPSession } from '@playwright/test' */
+
+const LONG_PRESS = 550;
+
+test('a tap selects and two edit', async ({ app, page }) => {
+  await app.open(sampleMap());
+  const a = await app.positionOf('a');
+  await page.touchscreen.tap(a.x, a.y);
+  expect((await app.state()).topicId).toBe('a');
+  await page.touchscreen.tap(30, 300);
+  expect((await app.state()).topicId).toBeNull();
+
+  await page.waitForTimeout(400);
+  await page.touchscreen.tap(a.x, a.y);
+  await page.touchscreen.tap(a.x, a.y);
+  await expect(page.locator('dialog')).toContainText('Sửa chủ đề');
+  await expect(page.locator('dialog')).not.toContainText('Shift+Enter');
+  await app.answer('chạm');
+  await app.expectTopic('a', { text: 'chạm' });
+});
+
+test('the buttons do all the work', async ({ app, page }) => {
+  await app.open(sampleMap());
+  const tap = async (/** @type {string} */ id) => {
+    const { x, y } = await app.positionOf(id);
+    await page.touchscreen.tap(x, y);
+  };
+  await tap('b');
+  await app.button('Thêm chủ đề con').tap();
+  const box = page.locator('dialog textarea');
+  await box.pressSequentially('hai');
+  await box.press('Enter'); // A keyboard on the screen has no Shift+Enter.
+  await box.pressSequentially('dòng');
+  await app.button('OK').tap();
+  await app.expectChildren('b', ['hai\ndòng']);
+
+  await tap('b');
+  await app.button('Thu gọn / mở rộng').tap();
+  await app.expectTopic('b', { collapsed: true });
+
+  await app.button('Nối chủ đề').tap();
+  await expect(app.message).toContainText('Chọn chủ đề đích để nối');
+  await tap('c');
+  await expect.poll(async () => (await app.stored('sample-id')).links.length).toBe(2);
+  await app.button('Xóa').tap();
+  await expect.poll(async () => (await app.stored('sample-id')).links.length).toBe(1);
+
+  await app.button('Tùy chọn khác').tap();
+  await app.menuItem('Đổi tên').tap();
+  await app.answer('Trên điện thoại');
+  await app.button('Quay lại').tap();
+  await expect(page.getByRole('link')).toHaveText('Trên điện thoại9 chủ đề · vừa xong');
+});
+
+test('nothing is cut off, whichever way the phone is held', async ({ app, page }) => {
+  await app.open(sampleMap());
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  for (const size of [
+    { width, height },
+    { width: height, height: width },
+    { width: 320, height: 480 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const button of await page.locator('#editor-page button:visible').all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    const { left, right, top, bottom } = await app.rectOf('root');
+    expect(left > 0 && right < size.width && top > 0 && bottom < size.height).toBe(true);
+  }
+});
+
+test.describe('on an iPhone', () => {
+  test.use({ userAgent: devices['iPhone 14'].userAgent });
+
+  test('tells how to install the app', async ({ app, page }) => {
+    await app.openList();
+    await expect(page.locator('#install-offer')).toContainText('Hãy thêm MindFlow vào Màn hình chính');
+    await app.button('Xem cách cài').tap();
+    await expect(page.getByRole('listitem')).toHaveCount(3);
+    await app.button('OK').tap();
+    await app.button('Đóng').tap();
+    await page.reload();
+    await app.button('Tùy chọn khác').tap();
+    await expect(page.locator('#install-offer')).toBeHidden();
+    await expect(app.menuItem('Cài ứng dụng')).toBeVisible();
+  });
+});
+
+test.describe('gestures', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chrome lets tests move several fingers.');
+
+  /** @type {CDPSession} */
+  let session;
+  test.beforeEach(async ({ page }) => {
+    session = await page.context().newCDPSession(page);
+  });
+
+  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {...{ x: number, y: number }} fingers */
+  const touch = (type, ...fingers) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: fingers.map(({ x, y }, id) => ({ x: Math.round(x), y: Math.round(y), id })),
+    });
+
+  /** @param {{ x: number, y: number }} from @param {{ x: number, y: number }} to */
+  const slide = async (from, to) => {
+    for (let i = 1; i <= 5; i++) {
+      await touch('touchMove', {
+        x: from.x + ((to.x - from.x) * i) / 5,
+        y: from.y + ((to.y - from.y) * i) / 5,
+      });
+    }
+  };
+
+  test('one finger moves the view, even when it starts on a topic', async ({ app }) => {
+    await app.open(sampleMap());
+    const a = await app.positionOf('a');
+    await touch('touchStart', a);
+    await slide(a, { x: a.x - 80, y: a.y + 120 });
+    await touch('touchEnd');
+    const moved = await app.positionOf('a');
+    expect(moved.x).toBeCloseTo(a.x - 80, -0.3);
+    expect(moved.y).toBeCloseTo(a.y + 120, -0.3);
+    expect(await app.state()).toMatchObject({ topicId: null });
+    expect(await app.stored('sample-id')).toEqual(sampleMap());
+  });
+
+  test('two fingers zoom', async ({ app }) => {
+    await app.open(sampleMap());
+    const { zoom } = await app.state();
+    const [left, right] = [{ x: 150, y: 400 }, { x: 250, y: 400 }]; // prettier-ignore
+    await touch('touchStart', left);
+    await touch('touchStart', left, right);
+    await touch('touchMove', { x: 100, y: 400 }, { x: 300, y: 400 });
+    await touch('touchMove', { x: 100, y: 450 }, { x: 300, y: 450 });
+    expect((await app.state()).zoom).toBeCloseTo(2 * zoom, 5);
+
+    // The finger that is left goes on moving the view, without a jump.
+    const before = await app.positionOf('root');
+    await touch('touchMove', { x: 100, y: 450 }); // Lifts the other one.
+    await touch('touchMove', { x: 110, y: 450 });
+    await touch('touchEnd');
+    const after = await app.positionOf('root');
+    expect(after.x - before.x).toBeCloseTo(10, -1);
+    expect(after.y - before.y).toBeCloseTo(0, -1);
+    expect(await app.state()).toMatchObject({ topicId: null });
+  });
+
+  test('holding a topic opens its menu', async ({ app, page }) => {
+    await app.open(sampleMap());
+    await touch('touchStart', await app.positionOf('a'));
+    await page.waitForTimeout(LONG_PRESS);
+    expect(await app.state()).toMatchObject({ topicId: 'a' });
+    await expect(page.locator('dialog')).toHaveCount(0);
+    await touch('touchEnd');
+    await expect(page.getByRole('menuitem')).toHaveCount(7);
+    await app.menuItem('Sửa chủ đề').tap();
+    await app.answer('giữ');
+    await app.expectTopic('a', { text: 'giữ' });
+  });
+
+  test('a held topic can be dragged, to a place or to another topic', async ({ app, page }) => {
+    await app.open(sampleMap());
+    const b = await app.positionOf('b');
+    const place = { x: b.x, y: b.y + 90 };
+    await touch('touchStart', b);
+    await page.waitForTimeout(LONG_PRESS);
+    await slide(b, place);
+    await touch('touchEnd');
+    await expect.poll(async () => Math.round((await app.positionOf('b')).y - place.y)).toBe(0);
+
+    const c = await app.positionOf('c');
+    await touch('touchStart', place);
+    await page.waitForTimeout(LONG_PRESS);
+    await slide(place, c);
+    await touch('touchEnd');
+    await app.expectChildren('c', ['c1', 'b']);
+    await expect(page.locator('dialog')).toHaveCount(0);
+  });
+
+  test('a topic held at the edge of the screen moves the view along', async ({ app, page }) => {
+    await app.open(sampleMap());
+    const root = await app.positionOf('root');
+    const b = await app.positionOf('b');
+    const edge = { x: b.x, y: 75 };
+    await touch('touchStart', b);
+    await page.waitForTimeout(LONG_PRESS);
+    await slide(b, edge);
+    await expect.poll(async () => (await app.positionOf('root')).y).toBeGreaterThan(root.y + 60);
+    await touch('touchEnd');
+    await expect.poll(async () => Math.abs((await app.positionOf('b')).y - edge.y)).toBeLessThan(5);
+  });
+});
