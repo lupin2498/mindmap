@@ -10,7 +10,7 @@ namespace MindFlow.UiTests;
 /// The app keeps its files in one place per Windows user, so these tests change the maps of whoever runs them.
 /// They refuse to start if there are any.
 /// </summary>
-public sealed class CleanProfile
+public sealed class CleanProfile : IDisposable
 {
     public CleanProfile()
     {
@@ -28,14 +28,18 @@ public sealed class CleanProfile
             ? Directory.EnumerateFiles(AppPaths.PicturesFolder)
             : Enumerable.Empty<string>();
 
-    /// <summary>Deletes what the tests made.</summary>
+    /// <summary>Deletes what the tests made, but leaves a place for the settings of the next one.</summary>
     public void Clean()
+    {
+        Dispose();
+        Directory.CreateDirectory(AppPaths.DataFolder);
+    }
+
+    public void Dispose()
     {
         foreach (string folder in new[] { AppPaths.DataFolder, AppPaths.PicturesFolder })
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
-
-        Directory.CreateDirectory(AppPaths.DataFolder);
     }
 }

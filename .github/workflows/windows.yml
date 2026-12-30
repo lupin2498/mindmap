@@ -47,6 +47,7 @@ jobs:
     timeout-minutes: 20
     env:
       MINDFLOW_EXE: C:\Users\runneradmin\AppData\Local\Programs\MindFlow\MindFlow.exe
+      MINDFLOW_SETUP: ${{ github.workspace }}\dist\MindFlow-Setup.exe
       MINDFLOW_SCREENSHOTS: ${{ github.workspace }}\screenshots
       MINDFLOW_REPORT: ${{ github.workspace }}\report.txt
     steps:
@@ -58,9 +59,28 @@ jobs:
         with:
           name: MindFlow
           path: dist
+      - name: Use the region of most users
+        # Vietnamese dates and decimal commas, and Vietnamese as the first language of setup and app.
+        run: |
+          Set-Culture vi-VN
+          Set-WinHomeLocation -GeoId 251
+      - name: PROBE
+        continue-on-error: true
+        run: |
+          function Say($text) { "$text" -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } | Select-Object -First 25 | Join-String -Separator ' | ' | ForEach-Object { "::notice::$_" } }
+          Say (Get-Service WinDefend | Out-String)
+          Set-Service WinDefend -StartupType Manual -ErrorAction SilentlyContinue
+          Start-Service WinDefend -ErrorAction SilentlyContinue
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          Say (& $mp -SignatureUpdate 2>&1 | Out-String)
+          Say (& $mp -Scan -ScanType 3 -File "$PWD\dist" -DisableRemediation 2>&1 | Out-String)
+          Say (Get-MpComputerStatus | Select-Object AMServiceEnabled,RealTimeProtectionEnabled,AntivirusSignatureLastUpdated,SmartAppControlState | Format-List | Out-String)
+          Say "SmartScreen: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction SilentlyContinue).SmartScreenEnabled) policy: $((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -ErrorAction SilentlyContinue).EnableSmartScreen)"
       - name: Unit tests
         run: dotnet test tests/MindFlow.Tests --logger GitHubActions
-      - name: Install
+      - name: Install with the mouse
+        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Setup
+      - name: Install again without questions
         run: |
           $setup = Start-Process dist\MindFlow-Setup.exe /S -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
@@ -70,7 +90,7 @@ jobs:
             if (!(Test-Path $file)) { throw "Setup did not create $file." }
           }
       - name: Try the installed app
-        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions
+        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage!=Setup
       - name: Uninstall
         run: |
           # Setup must not replace the app while it runs.
@@ -91,6 +111,20 @@ jobs:
             Start-Sleep 1
           }
           if (!(Test-Path $map)) { throw 'Uninstalling deleted the maps.' }
+      - name: PROBE 2
+        if: always()
+        continue-on-error: true
+        run: |
+          $file = "$env:TEMP\downloaded.exe"
+          Copy-Item dist\MindFlow-Setup.exe $file
+          Set-Content $file -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://example.com/downloaded.exe"
+          explorer.exe $file
+          foreach ($wait in 6, 10) {
+            Start-Sleep $wait
+            $open = Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" }
+            "::notice::after download: $($open -join ' | ')"
+          }
+          Get-Process downloaded -ErrorAction SilentlyContinue | Stop-Process
       - name: Show the measurements
         if: always()
         run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT | ForEach-Object { "::notice::$_" } }

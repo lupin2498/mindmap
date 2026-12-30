@@ -28,16 +28,19 @@ internal sealed class RunningApp : IDisposable
     private readonly Process _process;
 
     public RunningApp()
+        : this(Process.Start(Exe))
     {
-        _process = Process.Start(Exe);
+    }
+
+    /// <param name="process">MindFlow, started by something else.</param>
+    public RunningApp(Process process)
+    {
+        _process = process;
         try
         {
-            Becomes(true, () => MainWindow() != IntPtr.Zero);
-            Window = MainWindow();
+            Window = WindowOf(process);
 
             // Windows keeps the focus from a program that no user has started, so take it with a click on the title bar.
-            SetWindowPos(Window, new IntPtr(-1), 0, 0, 0, 0, KeepPlaceAndSize);
-            SetWindowPos(Window, new IntPtr(-2), 0, 0, 0, 0, KeepPlaceAndSize);
             Input.Click(TitleBar);
             Becomes(true, () => IsInFront);
         }
@@ -83,6 +86,21 @@ internal sealed class RunningApp : IDisposable
         }
     }
 
+    /// <summary>Waits for the main window of a program and puts it above all others.</summary>
+    public static IntPtr WindowOf(Process process)
+    {
+        IntPtr window = IntPtr.Zero;
+        Becomes(true, () =>
+        {
+            process.Refresh();
+            window = process.MainWindowHandle;
+            return window != IntPtr.Zero;
+        });
+        SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, KeepPlaceAndSize);
+        SetWindowPos(window, new IntPtr(-2), 0, 0, 0, 0, KeepPlaceAndSize);
+        return window;
+    }
+
     /// <summary>Starts MindFlow while it is running already.</summary>
     /// <returns>Its exit code.</returns>
     public static int StartAgain()
@@ -93,13 +111,15 @@ internal sealed class RunningApp : IDisposable
     }
 
     /// <summary>The middle of the button or map card with this name.</summary>
-    public Point ButtonAt(string name)
+    public Point ButtonAt(string name) => ButtonAt(Window, name);
+
+    public static Point ButtonAt(IntPtr window, string name)
     {
-        Becomes(true, () => FindButton(name) != null);
-        return CenterOf(FindButton(name)!.Current.BoundingRectangle);
+        Becomes(true, () => FindButton(window, name) is { } button && button.Current.IsEnabled);
+        return CenterOf(FindButton(window, name)!.Current.BoundingRectangle);
     }
 
-    public bool HasButton(string name) => FindButton(name) != null;
+    public bool HasButton(string name) => FindButton(Window, name) != null;
 
     /// <summary>Types into the dialog that opens now and confirms it.</summary>
     public void Answer(string text)
@@ -189,14 +209,8 @@ internal sealed class RunningApp : IDisposable
 
     private static Point CenterOf(Rect r) => new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
 
-    private IntPtr MainWindow()
-    {
-        _process.Refresh();
-        return _process.MainWindowHandle;
-    }
-
-    private AutomationElement? FindButton(string name) =>
-        AutomationElement.FromHandle(Window).FindFirst(TreeScope.Descendants, new AndCondition(
+    private static AutomationElement? FindButton(IntPtr window, string name) =>
+        AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
             new PropertyCondition(AutomationElement.NameProperty, name)));
 
