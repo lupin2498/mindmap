@@ -2,7 +2,7 @@ import { devices } from '@playwright/test';
 import { sampleMap } from '../unit/maps.js';
 import { expect, test } from './app.js';
 
-/** @import { CDPSession } from '@playwright/test' */
+/** @import { CDPSession, Page } from '@playwright/test' */
 
 const LONG_PRESS = 550;
 
@@ -185,6 +185,48 @@ test.describe('gestures', () => {
     await touch('touchEnd');
     await app.expectChildren('c', ['c1', 'b']);
     await expect(page.locator('dialog')).toHaveCount(0);
+  });
+
+  /**
+   * Keeps the page from noticing what the fingers do for a while after this.
+   * @param {Page} page
+   * @param {'pointerdown' | 'pointerup'} type
+   */
+  const beBusyAfter = (page, type) =>
+    page.evaluate((name) => {
+      const work = () => {
+        const start = performance.now();
+        while (performance.now() - start < 500);
+      };
+      addEventListener(name, () => setTimeout(work), { once: true });
+    }, type);
+
+  test('a swipe is no hold, even if the page is busy', async ({ app, page }) => {
+    await app.open(sampleMap());
+    // Several times, because it is up to the browser what the page gets to know first.
+    for (const direction of [1, -1, 1, -1, 1, -1]) {
+      const b = await app.positionOf('b');
+      await beBusyAfter(page, 'pointerdown');
+      const swipe = [touch('touchStart', b)];
+      for (const distance of [20, 40, 60, 80]) {
+        await page.waitForTimeout(20);
+        swipe.push(touch('touchMove', { x: b.x + direction * distance, y: b.y - direction * distance }));
+      }
+      await Promise.all([...swipe, touch('touchEnd')]);
+      expect(direction * ((await app.positionOf('b')).x - b.x)).toBeGreaterThan(40);
+    }
+    expect(await app.stored('sample-id')).toEqual(sampleMap());
+  });
+
+  test('two taps edit, even if the page is busy', async ({ app, page }) => {
+    await app.open(sampleMap());
+    const a = await app.positionOf('a');
+    await beBusyAfter(page, 'pointerup');
+    await touch('touchStart', a);
+    const first = touch('touchEnd');
+    await page.waitForTimeout(50);
+    await Promise.all([first, touch('touchStart', a), touch('touchEnd')]);
+    await expect(page.locator('dialog')).toContainText('Sửa chủ đề');
   });
 
   test('a topic held at the edge of the screen moves the view along', async ({ app, page }) => {

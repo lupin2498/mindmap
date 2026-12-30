@@ -14,6 +14,7 @@ import { Viewport } from './viewport.js';
 const PRECISE = { tolerance: 8, dragDistance: 4 };
 const FINGER = { tolerance: 16, dragDistance: 10 };
 const LONG_PRESS_TIME = 450;
+const MOMENT = 50;
 const DOUBLE_TAP_TIME = 350;
 const DOUBLE_TAP_DISTANCE = 30;
 const WHEEL_LINE = 33;
@@ -261,7 +262,7 @@ export class MapView {
     const gesture = this.#startGesture(event.button === 1 ? 'pan' : 'press', event, at);
     if (event.button === 1) event.preventDefault(); // or the browser starts scrolling by itself
     if (gesture.isFinger) {
-      this.#holdTimer = window.setTimeout(() => this.#onHold(), LONG_PRESS_TIME);
+      this.#awaitHold(LONG_PRESS_TIME);
     } else if (gesture.kind === 'press') {
       this.#clicks++;
       if (gesture.box && !this.isLinking) this.selectTopic(gesture.box.id);
@@ -321,7 +322,7 @@ export class MapView {
     const { kind, box, target, grabbedAt } = gesture;
     const at = this.#positionOf(event);
     if (kind === 'press') {
-      this.#tap(at, gesture.isFinger);
+      this.#tap(at, event.timeStamp, gesture.isFinger);
     } else if (kind === 'hold') {
       this.#openMenu(at, FINGER.tolerance);
     } else if (kind === 'drag' && box) {
@@ -396,6 +397,19 @@ export class MapView {
     this.#draw();
   }
 
+  /**
+   * Waits to see whether the finger stays where it is.
+   * @param {number} time
+   */
+  #awaitHold(time) {
+    const due = performance.now() + time;
+    this.#holdTimer = window.setTimeout(() => {
+      // Being late means that the page was busy. The browser then needs a moment to tell what the finger did meanwhile.
+      if (performance.now() - due > MOMENT) this.#awaitHold(MOMENT);
+      else this.#onHold();
+    }, time);
+  }
+
   /** A finger has been down for a while without moving. */
   #onHold() {
     const gesture = this.#gesture;
@@ -408,16 +422,16 @@ export class MapView {
 
   /**
    * @param {Point} at
+   * @param {number} time When it was, which may be a while ago if the page was busy.
    * @param {boolean} isFinger
    */
-  #tap(at, isFinger) {
+  #tap(at, time, isFinger) {
     const { tolerance } = isFinger ? FINGER : PRECISE;
     if (this.isLinking) {
       this.#finishLinking(at);
       return;
     }
 
-    const time = performance.now();
     const last = this.#lastTap;
     this.#lastTap = { time, at };
     const isSecond =
