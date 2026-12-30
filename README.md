@@ -47,8 +47,8 @@ Mở <https://lupin2498.github.io/mindmap/> rồi:
 
 | Máy | Cách cài |
 | --- | --- |
-| Windows, Linux, Mac | Dùng Edge hoặc Chrome, bấm **Cài ứng dụng** ngay trên trang. Trên Mac có thể dùng Safari: Tệp, **Thêm vào Dock**. |
-| Android | Dùng Chrome, bấm **Cài ứng dụng** ngay trên trang. |
+| Windows, Linux, Mac | Dùng Edge hoặc Chrome, bấm **Cài ứng dụng** ngay trên trang hoặc **Cài đặt** ở cuối thanh địa chỉ. Trên Mac có thể dùng Safari: Tệp, **Thêm vào Dock**. |
+| Android | Dùng Chrome, bấm **Cài ứng dụng** ngay trên trang, hoặc ⋮ của Chrome rồi **Thêm vào màn hình chính**. |
 | iPhone, iPad | Dùng Safari, bấm Chia sẻ rồi **Thêm vào MH chính**. Nên làm trước khi vẽ: ứng dụng đã cài không thấy sơ đồ vẽ trong Safari. |
 
 Cài theo cách này không phải tải file `.exe` nên không gặp cảnh báo của Windows. Khi có bản mới, trang danh sách hiện
@@ -100,6 +100,7 @@ nên chép sang là mở được.
 Cần [Node.js 22](https://nodejs.org). Mã nằm trong thư mục `web`, là JavaScript thuần, không dùng thư viện nào.
 
 ```bash
+cd web
 npm ci
 npx playwright install chromium
 npm test
