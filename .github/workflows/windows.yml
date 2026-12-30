@@ -81,7 +81,7 @@ jobs:
         run: |
           # For now, with every processor busy with something else.
           $busy = 1..(2 * $env:NUMBER_OF_PROCESSORS) | ForEach-Object { Start-Process powershell '-NoProfile', '-Command', 'while ($true) {}' -WindowStyle Hidden -PassThru }
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Name=Touch_statistics
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter DisplayName~Touch_statistics
           $busy | Stop-Process
           exit 0
       - name: Uninstall
