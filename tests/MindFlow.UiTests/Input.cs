@@ -62,32 +62,22 @@ internal static class Input
     /// <summary>Has Windows act as if there were a touch screen. Programs look for one when they start.</summary>
     public static void ConnectTouchScreen() => Check(InitializeTouchInjection(10, 3));
 
-    /// <summary>
-    /// Moves one or more fingers at the same time, no slower on a slow machine. Windows takes a finger that rests for a
-    /// right click.
-    /// </summary>
+    /// <summary>Moves one or more fingers at the same time.</summary>
     public static void Swipe(params (Point From, Point To)[] fingers) => Swipe(0, fingers);
 
     /// <param name="delay">How many steps each finger is on its way before the next one lands.</param>
     /// <param name="fingers">Where they land and where they go.</param>
     public static void Swipe(int delay, params (Point From, Point To)[] fingers)
     {
-        // The steps to never skip: when a finger lands, and the last one.
-        int[] stops = fingers.Select((_, id) => id * delay).Append(delay * (fingers.Length - 1) + Steps).ToArray();
-        var clock = Stopwatch.StartNew();
-        int step = 0;
-        Touch(isEnd: false);
-        while (step < stops.Last())
-        {
-            int now = (int)(clock.Elapsed.Ticks / StepTime.Ticks);
-            step = Math.Min(Math.Max(step + 1, now), stops.First(stop => stop > step));
-            Touch(isEnd: false);
-        }
-
-        Touch(isEnd: true);
+        // Other programs must not hold the fingers up. Windows takes one that rests for a right click.
+        Thread.CurrentThread.Priority = ThreadPriority.Highest;
+        int last = Steps + delay * (fingers.Length - 1);
+        for (int step = 0; step <= last; step++) Touch(step, isEnd: false);
+        Touch(last, isEnd: true);
+        Thread.CurrentThread.Priority = ThreadPriority.Normal;
         Settle();
 
-        void Touch(bool isEnd)
+        void Touch(int step, bool isEnd)
         {
             TouchContact[] contacts = fingers
                 .Select((finger, id) =>

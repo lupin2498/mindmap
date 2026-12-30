@@ -25,7 +25,7 @@ public sealed class SetupTests : IClassFixture<CleanProfile>
 
         Becomes(1, () => Process.GetProcessesByName("MindFlow").Length);
         using var app = new RunningApp(Process.GetProcessesByName("MindFlow").Single());
-        Assert.True(app.HasButton("Sơ đồ tư duy mới"));
+        Becomes(true, () => app.HasButton("Sơ đồ tư duy mới"));
         app.CreateMap("Bản đồ đầu tiên");
         Screenshot("setup-done");
         app.Close();
