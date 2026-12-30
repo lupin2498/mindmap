@@ -62,21 +62,28 @@ internal static class Input
     /// <summary>Moves one or more fingers at the same time.</summary>
     public static void Swipe(params (Point From, Point To)[] fingers) => Swipe(0, fingers);
 
-    public static void Swipe(int rest, params (Point From, Point To)[] fingers)
+    /// <param name="delay">How many steps each finger is on its way before the next one lands.</param>
+    /// <param name="fingers">Where they land and where they go.</param>
+    public static void Swipe(int delay, params (Point From, Point To)[] fingers)
     {
-        Touch(PointerDown | InRange | InContact, 0);
-        for (int i = 1; i <= Steps; i++) Touch(PointerUpdate | InRange | InContact, i);
-        for (int i = 0; i < rest; i++) Touch(PointerUpdate | InRange | InContact, Steps);
-        Touch(PointerUp, Steps);
+        int last = Steps + delay * (fingers.Length - 1);
+        for (int step = 0; step <= last; step++) Touch(step, isEnd: false);
+        Touch(last, isEnd: true);
         Settle();
 
-        void Touch(int flags, int step)
+        void Touch(int step, bool isEnd)
         {
-            TouchContact[] contacts = fingers.Select((finger, id) =>
-            {
-                Point p = Between(finger.From, finger.To, step);
-                return new TouchContact { Type = 2, Id = id, Flags = flags, X = (int)p.X, Y = (int)p.Y };
-            }).ToArray();
+            TouchContact[] contacts = fingers
+                .Select((finger, id) =>
+                {
+                    int own = step - id * delay;
+                    Point p = Between(finger.From, finger.To, Math.Min(own, Steps));
+                    int flags = isEnd ? PointerUp : (own == 0 ? PointerDown : PointerUpdate) | InRange | InContact;
+                    return (own, new TouchContact { Type = 2, Id = id, Flags = flags, X = (int)p.X, Y = (int)p.Y });
+                })
+                .Where(contact => contact.own >= 0)
+                .Select(contact => contact.Item2)
+                .ToArray();
             Check(InjectTouchInput(contacts.Length, contacts));
             Thread.Sleep(StepTime);
         }
