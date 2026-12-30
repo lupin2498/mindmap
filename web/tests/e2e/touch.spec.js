@@ -99,11 +99,15 @@ test.describe('gestures', () => {
     session = await page.context().newCDPSession(page);
   });
 
-  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {...{ x: number, y: number }} fingers */
+  /**
+   * @param {'touchStart' | 'touchMove' | 'touchEnd'} type
+   * @param {...({ x: number, y: number } | null)} fingers Null for one that does nothing. The end without any is the
+   *   end for all.
+   */
   const touch = (type, ...fingers) =>
     session.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: fingers.map(({ x, y }, id) => ({ x: Math.round(x), y: Math.round(y), id })),
+      touchPoints: fingers.flatMap((at, id) => (at ? { x: Math.round(at.x), y: Math.round(at.y), id } : [])),
     });
 
   /** @param {{ x: number, y: number }} from @param {{ x: number, y: number }} to */
@@ -133,7 +137,8 @@ test.describe('gestures', () => {
     await app.open(sampleMap());
     const { zoom } = await app.state();
     const [left, right] = [{ x: 150, y: 400 }, { x: 250, y: 400 }]; // prettier-ignore
-    await touch('touchStart', left);
+    await touch('touchStart', { x: 130, y: 370 });
+    await touch('touchMove', left); // One finger moves the view until the other one lands.
     await touch('touchStart', left, right);
     await touch('touchMove', { x: 100, y: 400 }, { x: 300, y: 400 });
     await touch('touchMove', { x: 100, y: 450 }, { x: 300, y: 450 });
@@ -141,12 +146,12 @@ test.describe('gestures', () => {
 
     // The finger that is left goes on moving the view, without a jump.
     const before = await app.positionOf('root');
-    await touch('touchMove', { x: 100, y: 450 }); // Lifts the other one.
-    await touch('touchMove', { x: 110, y: 450 });
+    await touch('touchEnd', { x: 100, y: 450 });
+    await touch('touchMove', null, { x: 310, y: 420 });
     await touch('touchEnd');
     const after = await app.positionOf('root');
-    expect(after.x - before.x).toBeCloseTo(10, -1);
-    expect(after.y - before.y).toBeCloseTo(0, -1);
+    expect(after.x - before.x).toBeCloseTo(10, 5);
+    expect(after.y - before.y).toBeCloseTo(-30, 5);
     expect(await app.state()).toMatchObject({ topicId: null });
   });
 
@@ -192,6 +197,6 @@ test.describe('gestures', () => {
     await slide(b, edge);
     await expect.poll(async () => (await app.positionOf('root')).y).toBeGreaterThan(root.y + 60);
     await touch('touchEnd');
-    await expect.poll(async () => Math.abs((await app.positionOf('b')).y - edge.y)).toBeLessThan(5);
+    await expect.poll(async () => Math.abs((await app.positionOf('b')).y - edge.y)).toBeLessThan(1);
   });
 });

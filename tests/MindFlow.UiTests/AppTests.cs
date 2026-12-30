@@ -110,41 +110,15 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         Input.Swipe((start, start - new Vector(0, 90)));
         Becomes(true, () => Load(doc).Root.Children[0].OffsetY < -30);
 
-        Input.Press(Key.LeftCtrl, Key.D0);
-        Becomes(true, () => app.HasButton("140%"));
+        // One finger moves the map until the other one lands, 94 pixels away. In the end they are 160 pixels apart.
         Point center = app.TopicAt(Load(doc), "Central Topic") + new Vector(0, 100);
+        Becomes(140, () => app.Zoom);
         Input.Swipe(
+            4,
             (center - new Vector(40, 0), center - new Vector(80, 0)),
             (center + new Vector(40, 0), center + new Vector(80, 0)));
-        Becomes(true, () => app.HasButton("280%"));
-    }
-
-    [Fact]
-    public void Pinch_statistics()
-    {
-        Input.ConnectTouchScreen();
-        foreach (int delay in new[] { 0, 1, 2, 4, 8 })
-        {
-            var seen = new System.Collections.Generic.SortedDictionary<string, int>();
-            using var app = new RunningApp();
-            MindMapDoc doc = app.CreateMap($"Touch {delay}");
-            for (int i = 0; i < 16; i++)
-            {
-                Point center = app.TopicAt(Load(doc), "Central Topic") + new Vector(i % 7 * 3 - 9, 100 + i % 5);
-                string before = app.Zoom;
-                Input.Swipe(
-                    delay,
-                    (center - new Vector(40, 0), center - new Vector(80, 0)),
-                    (center + new Vector(40, 0), center + new Vector(80, 0)));
-                Thread.Sleep(100);
-                string zoom = $"{before} to {app.Zoom}";
-                seen[zoom] = seen.TryGetValue(zoom, out int count) ? count + 1 : 1;
-            }
-
-            Report(
-                $"second finger {delay} steps later, {140 * 160 / (80 + delay * 40 / 12.0):F0}% expected: "
-                + string.Join(", ", seen.Select(e => $"{e.Key} x{e.Value}")));
-        }
+        // Now and then Windows tells of a finger one step late, which makes 10% of difference.
+        BecomesAbout(238, 15, () => app.Zoom);
     }
 
     [Fact]

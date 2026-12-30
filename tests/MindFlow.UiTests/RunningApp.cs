@@ -62,8 +62,8 @@ internal sealed class RunningApp : IDisposable
 
     public string SelectedTopic => Map.Current.Name;
 
-    /// <summary>How far the map is zoomed, as the app shows it, such as "100%".</summary>
-    public string Zoom => Element("ZoomButton").Current.Name;
+    /// <summary>In percent, as the app shows it.</summary>
+    public int Zoom => int.Parse(Element("ZoomButton").Current.Name.TrimEnd('%'));
 
     public bool IsMaximized => IsZoomed(Window);
 
@@ -72,21 +72,15 @@ internal sealed class RunningApp : IDisposable
     private AutomationElement Map => Element("Map");
 
     /// <summary>Waits until something is as expected.</summary>
-    public static void Becomes<T>(T expected, Func<T> actual)
-    {
-        var time = Stopwatch.StartNew();
-        T now;
-        while (!Equals(expected, now = actual()))
-        {
-            if (time.Elapsed > Patience)
-            {
-                Screenshot($"failure-{DateTime.Now:HHmmss}");
-                Assert.Equal(expected, now);
-            }
+    public static void Becomes<T>(T expected, Func<T> actual) =>
+        WaitUntil(actual, now => Equals(expected, now), now => Assert.Equal(expected, now));
 
-            Thread.Sleep(30);
-        }
-    }
+    /// <summary>Waits until a number is close to the expected one.</summary>
+    public static void BecomesAbout(double expected, double tolerance, Func<double> actual) =>
+        WaitUntil(
+            actual,
+            now => Math.Abs(now - expected) <= tolerance,
+            now => Assert.Equal(expected, now, tolerance));
 
     /// <summary>Waits for the main window of a program and puts it above all others.</summary>
     public static IntPtr WindowOf(Process process)
@@ -213,6 +207,22 @@ internal sealed class RunningApp : IDisposable
 
     private AutomationElement Element(string id) => AutomationElement.FromHandle(Window)
         .FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+
+    private static void WaitUntil<T>(Func<T> actual, Func<T, bool> isRight, Action<T> fail)
+    {
+        var time = Stopwatch.StartNew();
+        T now;
+        while (!isRight(now = actual()))
+        {
+            if (time.Elapsed > Patience)
+            {
+                Screenshot($"failure-{DateTime.Now:HHmmss}");
+                fail(now);
+            }
+
+            Thread.Sleep(30);
+        }
+    }
 
     private static AutomationElement? FindButton(IntPtr window, string name) =>
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(
