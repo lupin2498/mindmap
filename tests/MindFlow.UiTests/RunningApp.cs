@@ -19,7 +19,8 @@ namespace MindFlow.UiTests;
 /// <summary>MindFlow in its own process, as the user has it on screen.</summary>
 internal sealed class RunningApp : IDisposable
 {
-    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
+    /// <summary>The machines of GitHub are ten times slower now and then.</summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     /// <summary>The installed app, if the environment names it, or else the one built together with the tests.</summary>
     private static readonly string Exe =
@@ -144,16 +145,24 @@ internal sealed class RunningApp : IDisposable
         return maps.Load(maps.List()[0].Id)!;
     }
 
-    /// <summary>Where a topic is once the map is fitted to the screen, worked out the way the app does.</summary>
+    /// <summary>Fits the map to the screen and works out where a topic is then, the way the app does.</summary>
+    /// <param name="doc">Exactly what the app shows.</param>
+    /// <param name="text">What the topic says.</param>
     public Point TopicAt(MindMapDoc doc, string text)
     {
-        Input.Press(Key.LeftCtrl, Key.D0);
         Rect canvas = Map.Current.BoundingRectangle;
         double scale = GetDpiForWindow(Window) / 96.0;
 
         LayoutResult layout = new MindMapLayout(new MapRenderer { PixelsPerDip = scale }).Compute(doc.Root);
         var viewport = new Viewport();
         viewport.Fit(layout.Bounds, new SizeD(canvas.Width / scale, canvas.Height / scale));
+
+        int before = Zoom;
+        Input.Press(Key.LeftCtrl, Key.OemMinus);
+        Becomes(true, () => Zoom != before);
+        Input.Press(Key.LeftCtrl, Key.D0);
+        Becomes((int)Math.Round(viewport.Scale * 100), () => Zoom);
+
         PointD p = viewport.ToScreen(layout.Boxes.Single(box => box.Node.Text == text).Rect.Center);
         return new Point(canvas.Left + p.X * scale, canvas.Top + p.Y * scale);
     }

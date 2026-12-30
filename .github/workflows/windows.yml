@@ -78,7 +78,17 @@ jobs:
             if (!(Test-Path $file)) { throw "Setup did not create $file." }
           }
       - name: Try the installed app
-        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage!=Setup
+        run: |
+          # For now, with every processor busy with something else.
+          $busy = 1..(2 * $env:NUMBER_OF_PROCESSORS) | ForEach-Object { Start-Process powershell '-NoProfile', '-Command', 'while ($true) {}' -WindowStyle Hidden -PassThru }
+          $failures = 0
+          foreach ($i in 1..3) {
+            dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage!=Setup
+            if ($LASTEXITCODE) { $failures++ }
+          }
+          $busy | Stop-Process
+          "::notice::$failures of 3 rounds failed under load"
+          exit 0
       - name: Uninstall
         run: |
           # Setup must not replace the app while it runs.

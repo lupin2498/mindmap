@@ -82,6 +82,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
             app.Answer(text);
         }
 
+        Becomes("Central Topic(One, Two, Three)", () => Outline(doc));
         Point start = app.TopicAt(Load(doc), "One");
         Input.Drag(start, start - new Vector(0, 90));
         Becomes(true, () => Load(doc).Root.Children[0].OffsetY < -30);
@@ -105,6 +106,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         MindMapDoc doc = app.CreateMap("Touch");
         Input.Press(Key.Tab);
         app.Answer("One");
+        Becomes("Central Topic(One)", () => Outline(doc));
 
         Point start = app.TopicAt(Load(doc), "One");
         Input.Swipe((start, start - new Vector(0, 90)));
@@ -112,7 +114,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
 
         // One finger moves the map until the other one lands, 94 pixels away. In the end they are 160 pixels apart.
         Point center = app.TopicAt(Load(doc), "Central Topic") + new Vector(0, 100);
-        Becomes(140, () => app.Zoom);
+        Assert.Equal(140, app.Zoom);
         Input.Swipe(
             4,
             (center - new Vector(40, 0), center - new Vector(80, 0)),
