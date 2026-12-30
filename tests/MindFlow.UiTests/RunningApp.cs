@@ -62,12 +62,14 @@ internal sealed class RunningApp : IDisposable
 
     public string SelectedTopic => Map.Current.Name;
 
+    /// <summary>How far the map is zoomed, as the app shows it, such as "100%".</summary>
+    public string Zoom => Element("ZoomButton").Current.Name;
+
     public bool IsMaximized => IsZoomed(Window);
 
     public bool IsInFront => GetForegroundWindow() == Window;
 
-    private AutomationElement Map => AutomationElement.FromHandle(Window)
-        .FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Map"));
+    private AutomationElement Map => Element("Map");
 
     /// <summary>Waits until something is as expected.</summary>
     public static void Becomes<T>(T expected, Func<T> actual)
@@ -208,6 +210,9 @@ internal sealed class RunningApp : IDisposable
     }
 
     private static Point CenterOf(Rect r) => new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
+
+    private AutomationElement Element(string id) => AutomationElement.FromHandle(Window)
+        .FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
 
     private static AutomationElement? FindButton(IntPtr window, string name) =>
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(

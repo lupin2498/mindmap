@@ -60,10 +60,13 @@ internal static class Input
     public static void ConnectTouchScreen() => Check(InitializeTouchInjection(10, 3));
 
     /// <summary>Moves one or more fingers at the same time.</summary>
-    public static void Swipe(params (Point From, Point To)[] fingers)
+    public static void Swipe(params (Point From, Point To)[] fingers) => Swipe(0, fingers);
+
+    public static void Swipe(int rest, params (Point From, Point To)[] fingers)
     {
         Touch(PointerDown | InRange | InContact, 0);
         for (int i = 1; i <= Steps; i++) Touch(PointerUpdate | InRange | InContact, i);
+        for (int i = 0; i < rest; i++) Touch(PointerUpdate | InRange | InContact, Steps);
         Touch(PointerUp, Steps);
         Settle();
 

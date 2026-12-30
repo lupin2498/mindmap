@@ -120,6 +120,35 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
+    public void Pinch_statistics()
+    {
+        Input.ConnectTouchScreen();
+        foreach (int rest in new[] { 0, 4 })
+        {
+            var seen = new System.Collections.Generic.SortedDictionary<string, int>();
+            for (int start = 0; start < 2; start++)
+            {
+                using var app = new RunningApp();
+                MindMapDoc doc = app.CreateMap($"Touch {rest} {start}");
+                for (int i = 0; i < 40; i++)
+                {
+                    Point center = app.TopicAt(Load(doc), "Central Topic") + new Vector(i % 7 * 3 - 9, 100 + i % 5);
+                    string before = app.Zoom;
+                    Input.Swipe(
+                        rest,
+                        (center - new Vector(40, 0), center - new Vector(80, 0)),
+                        (center + new Vector(40, 0), center + new Vector(80, 0)));
+                    Thread.Sleep(100);
+                    string zoom = $"{before} to {app.Zoom}";
+                    seen[zoom] = seen.TryGetValue(zoom, out int count) ? count + 1 : 1;
+                }
+            }
+
+            Report($"pinch, {rest} rests: " + string.Join(", ", seen.Select(e => $"{e.Key} x{e.Value}")));
+        }
+    }
+
+    [Fact]
     public void Exports_a_picture()
     {
         using var app = new RunningApp();
