@@ -127,52 +127,6 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
-    public void Touch_statistics()
-    {
-        Input.ConnectTouchScreen();
-        int rounds = 0, moved = 0;
-        long longest = 0;
-        string failures = "";
-        var all = Stopwatch.StartNew();
-        while (all.Elapsed.TotalSeconds < 150)
-        {
-            rounds++;
-            var age = Stopwatch.StartNew();
-            using var app = new RunningApp();
-            MindMapDoc doc = app.CreateMap("Touch");
-            Input.Press(Key.Tab);
-            app.Answer("One");
-            Becomes("Central Topic(One)", () => Outline(doc));
-            Input.Press(Key.Left);
-            Becomes("Central Topic", () => app.SelectedTopic);
-            string tries = "";
-            for (int i = 1; i <= 3; i++)
-            {
-                Point at = app.TopicAt(Load(doc), "One");
-                long started = age.ElapsedMilliseconds;
-                Input.Swipe((at, at - new Vector(0, 90)));
-                long pause = Input.LongestPause;
-                var time = Stopwatch.StartNew();
-                while (time.Elapsed.TotalSeconds < 5 && Load(doc).Root.Children[0].OffsetY == 0) Thread.Sleep(50);
-                if (Load(doc).Root.Children[0].OffsetY != 0)
-                {
-                    if (i == 1) moved++;
-                    if (i == 1) longest = Math.Max(longest, pause);
-                    else tries += $" try {i} moved after {time.ElapsedMilliseconds} ms";
-                    break;
-                }
-
-                tries += $" try {i} at {started} ms with pause {pause} ms: selected {app.SelectedTopic}, "
-                    + $"zoom {app.Zoom}, in front {app.IsInFront}, menu {app.HasMenu};";
-            }
-
-            if (tries != "") failures += $" | round {rounds}{tries}";
-        }
-
-        Report($"{moved} of {rounds} moved at once with pauses up to {longest} ms{failures}");
-    }
-
-    [Fact]
     public void Exports_a_picture()
     {
         using var app = new RunningApp();

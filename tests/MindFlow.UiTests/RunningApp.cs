@@ -118,10 +118,6 @@ internal sealed class RunningApp : IDisposable
 
     public bool HasButton(string name) => FindButton(Window, name) != null;
 
-    public bool HasMenu => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
-        new PropertyCondition(AutomationElement.ProcessIdProperty, _process.Id),
-        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem))) != null;
-
     /// <summary>Types into the dialog that opens now and confirms it.</summary>
     public void Answer(string text)
     {

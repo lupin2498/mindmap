@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -12,8 +11,6 @@ namespace MindFlow.UiTests;
 /// <summary>Input that Windows cannot tell from a user's. Points are in screen pixels.</summary>
 internal static class Input
 {
-    public static long LongestPause;
-    private static readonly Stopwatch Clock = Stopwatch.StartNew();
     private const int Steps = 12;
     private static readonly TimeSpan StepTime = TimeSpan.FromMilliseconds(15);
 
@@ -90,8 +87,6 @@ internal static class Input
                 .Where(contact => contact.own >= 0)
                 .Select(contact => contact.Item2)
                 .ToArray();
-            LongestPause = step == 0 && !isEnd ? 0 : Math.Max(LongestPause, Clock.ElapsedMilliseconds);
-            Clock.Restart();
             Check(InjectTouchInput(contacts.Length, contacts));
             Thread.Sleep(StepTime);
         }
