@@ -66,7 +66,7 @@ test('nothing is cut off, whichever way the phone is held', async ({ app, page }
   ]) {
     await page.setViewportSize(size);
     for (const button of await page.locator('#editor-page button:visible').all()) {
-      await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(button).toBeInViewport({ ratio: 0.99 }); // Positions can be fractions of a pixel.
     }
     const { left, right, top, bottom } = await app.rectOf('root');
     expect(left > 0 && right < size.width && top > 0 && bottom < size.height).toBe(true);

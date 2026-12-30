@@ -19,14 +19,29 @@ export class App {
     });
   }
 
-  /** Opens the list with these maps in it. @param {readonly MindMap[]} maps */
+  /** The address of one of the app's scripts, which are in a folder named after the version. @param {string} name */
+  script(name) {
+    return this.page
+      .locator('script[type="module"]')
+      .evaluate((main, file) => new URL(file, /** @type {HTMLScriptElement} */ (main).src).href, name);
+  }
+
+  /** Stores maps like another window would. @param {MindMap[]} maps */
+  async put(...maps) {
+    await this.page.evaluate(
+      async ([script, list]) => {
+        const { MapStore } = await import(script);
+        const store = new MapStore();
+        for (const map of list) await store.put(map);
+      },
+      /** @type {const} */ ([await this.script('store.js'), maps]),
+    );
+  }
+
+  /** Opens the list with these maps in it. @param {MindMap[]} maps */
   async openList(...maps) {
     await this.page.goto('./');
-    await this.page.evaluate(async (list) => {
-      const { MapStore } = await import(/** @type {string} */ ('./js/store.js'));
-      const store = new MapStore();
-      for (const map of list) await store.put(map);
-    }, maps);
+    await this.put(...maps);
     if (maps.length > 0) await expect(this.page.locator('.card a')).toHaveCount(maps.length);
   }
 
@@ -38,11 +53,14 @@ export class App {
   }
 
   /** The map as it is stored now. @param {string} id @returns {Promise<MindMap>} */
-  stored(id) {
-    return this.page.evaluate(async (mapId) => {
-      const { MapStore } = await import(/** @type {string} */ ('./js/store.js'));
-      return new MapStore().load(mapId);
-    }, id);
+  async stored(id) {
+    return this.page.evaluate(
+      async ([script, mapId]) => {
+        const { MapStore } = await import(script);
+        return new MapStore().load(mapId);
+      },
+      /** @type {const} */ ([await this.script('store.js'), id]),
+    );
   }
 
   /** Waits until the topic is stored with these values. @param {string} id @param {Record<string, unknown>} values */
@@ -61,11 +79,14 @@ export class App {
 
   /** Where a topic is in the window. @param {string} topicId */
   async rectOf(topicId) {
-    const rect = await this.page.evaluate(async (id) => {
-      const { editor } = await import(/** @type {string} */ ('./js/main.js'));
-      const { left, top, width, height } = editor.view.screenRectOf(id) ?? {};
-      return { left, top, right: left + width, bottom: top + height };
-    }, topicId);
+    const rect = await this.page.evaluate(
+      async ([script, id]) => {
+        const { editor } = await import(script);
+        const { left, top, width, height } = editor.view.screenRectOf(id) ?? {};
+        return { left, top, right: left + width, bottom: top + height };
+      },
+      /** @type {const} */ ([await this.script('main.js'), topicId]),
+    );
     expect(rect.left, `"${topicId}" should be on the map`).toEqual(expect.any(Number));
     return rect;
   }
@@ -77,12 +98,15 @@ export class App {
   }
 
   /** What is selected, how far the map is zoomed, and so on. */
-  state() {
-    return this.page.evaluate(async () => {
-      const { editor } = await import(/** @type {string} */ ('./js/main.js'));
-      const { topicId, linkId, isLinking, zoom } = editor.view;
-      return { topicId, linkId, isLinking, zoom };
-    });
+  async state() {
+    return this.page.evaluate(
+      async (script) => {
+        const { editor } = await import(script);
+        const { topicId, linkId, isLinking, zoom } = editor.view;
+        return { topicId, linkId, isLinking, zoom };
+      },
+      await this.script('main.js'),
+    );
   }
 
   /** @param {string} topicId @param {Parameters<Page['mouse']['click']>[2]} [options] */

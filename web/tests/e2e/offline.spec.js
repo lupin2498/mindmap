@@ -57,7 +57,8 @@ const test = base.extend(
       await site.start();
       await use(site);
       site.stop();
-      rmSync(site.folder, { recursive: true });
+      // On Windows, browsers let go of their files a little later than they close.
+      rmSync(site.folder, { recursive: true, maxRetries: 20 });
     },
   }),
 );
@@ -142,15 +143,15 @@ test('a half finished release never gets installed', async ({ site, page }) => {
   await page.goto(site.url);
   await isKept(page);
   site.release('Bản 2');
-  const style = join(site.folder, 'dist/style.css');
-  const content = readFileSync(style);
-  writeFileSync(style, 'body { display: none }');
+  const file = join(site.folder, 'dist/index.html');
+  const content = readFileSync(file);
+  writeFileSync(file, 'Something else');
   await lookForUpdate(page).catch(() => {});
   await page.reload();
   await expect(page.getByRole('heading')).toHaveText('Sơ đồ của tôi');
   await expect(page.locator('#message.shown')).toHaveCount(0);
 
-  writeFileSync(style, content);
+  writeFileSync(file, content);
   await lookForUpdate(page);
   await expect(page.locator('#message.shown')).toContainText('Đã có bản mới');
 });
@@ -162,21 +163,33 @@ test('installs and opens in a window of its own', async ({ site, browserName, ch
     channel: channel ?? 'chromium',
     args: ['--bypass-app-banner-engagement-checks', '--enable-devtools-pwa-handler'],
   });
-  const [page] = context.pages();
-  await page.goto(site.url);
-  await expect(page.locator('#install-offer')).toBeVisible();
-  const { errors } = await (await context.newCDPSession(page)).send('Page.getAppManifest');
-  expect(errors).toEqual([]);
+  try {
+    const [page] = context.pages();
+    await page.goto(site.url);
+    await expect(page.locator('#install-offer')).toBeVisible();
+    const { errors } = await (await context.newCDPSession(page)).send('Page.getAppManifest');
+    expect(errors).toEqual([]);
 
-  const session = await /** @type {Browser} */ (context.browser()).newBrowserCDPSession();
-  const app = { manifestId: site.url };
-  await session.send('PWA.install', { ...app, installUrlOrBundleUrl: site.url });
-  await session.send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' });
-  const [window] = await Promise.all([context.waitForEvent('page'), session.send('PWA.launch', app)]);
-  await expect(window.locator('#empty-hint')).toBeVisible();
-  expect(await window.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true);
-  await expect(window.locator('#install-offer')).toBeHidden();
-  await context.close();
+    const session = await /** @type {Browser} */ (context.browser()).newBrowserCDPSession();
+    const app = { manifestId: site.url };
+    await test.step(
+      'install',
+      async () => {
+        await session.send('PWA.install', { ...app, installUrlOrBundleUrl: site.url });
+        await session.send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' });
+      },
+      { timeout: 6000 },
+    );
+    const [window] = await Promise.all([
+      context.waitForEvent('page', { timeout: 6000 }),
+      session.send('PWA.launch', app),
+    ]);
+    await expect(window.locator('#empty-hint')).toBeVisible();
+    expect(await window.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true);
+    await expect(window.locator('#install-offer')).toBeHidden();
+  } finally {
+    await context.close();
+  }
 });
 
 test('the pictures in the manifest have the sizes that it tells', async ({ site, page }) => {
@@ -195,10 +208,7 @@ test('opens a stored map after a new version', async ({ site, page }) => {
   const app = new App(page);
   await page.goto(site.url);
   await isKept(page);
-  await page.evaluate(async (map) => {
-    const { MapStore } = await import(/** @type {string} */ ('./js/store.js'));
-    await new MapStore().put(map);
-  }, sampleMap());
+  await app.put(sampleMap());
   site.release('Bản 2');
   await page.reload();
   await page.getByRole('button', { name: 'Cập nhật' }).click();

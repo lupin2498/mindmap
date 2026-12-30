@@ -211,17 +211,24 @@ test('exports the whole map as a picture', async ({ app, page }) => {
   await expect(app.message).toContainText('Đã tải ảnh về máy');
 
   const png = await readFile(await download.path());
-  const size = await page.evaluate(async (bytes) => {
-    const { layOut } = await import(/** @type {string} */ ('./js/layout.js'));
-    const { TextPainter } = await import(/** @type {string} */ ('./js/text.js'));
-    const { MapStore } = await import(/** @type {string} */ ('./js/store.js'));
-    const { width, height } = layOut((await new MapStore().load('sample-id')).root, new TextPainter()).bounds;
-    const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
-    return {
-      picture: [picture.width, picture.height],
-      expected: [Math.floor(2 * width), Math.floor(2 * height)],
-    };
-  }, Array.from(png));
+  const size = await page.evaluate(
+    async ([bytes, map, layoutScript, textScript]) => {
+      const { layOut } = await import(layoutScript);
+      const { TextPainter } = await import(textScript);
+      const { width, height } = layOut(map.root, new TextPainter()).bounds;
+      const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      return {
+        picture: [picture.width, picture.height],
+        expected: [Math.floor(2 * width), Math.floor(2 * height)],
+      };
+    },
+    /** @type {const} */ ([
+      Array.from(png),
+      sampleMap(),
+      await app.script('layout.js'),
+      await app.script('text.js'),
+    ]),
+  );
   expect(size.picture).toEqual(size.expected);
 });
 

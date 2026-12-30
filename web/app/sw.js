@@ -2,7 +2,7 @@
 
 const worker = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
-/** Filled in by tools/build.js. A new version is a new cache, so files of two versions never mix. */
+/** Filled in by tools/build.js. Each version has a cache of its own. */
 const VERSION = '';
 /** @type {{ url: string, integrity: string }[]} */
 const FILES = [];

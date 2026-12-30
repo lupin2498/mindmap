@@ -81,7 +81,7 @@ export class MapView {
   /** What was used last: "mouse", "pen", "touch" or "keyboard". */
   #input = 'keyboard';
   #isMenuSwallowed = false;
-  /** Since the map was opened. The first click of a double click may have landed on the page before. */
+  /** Since the map last changed, or the first half of a double click may have been on something else. */
   #clicks = 0;
   /** @type {{ time: number, at: Point } | null} */
   #lastTap = null;
@@ -142,8 +142,6 @@ export class MapView {
   /** @param {MindMap} map */
   open(map) {
     this.#map = null;
-    this.#clicks = 0;
-    this.#lastTap = null;
     this.show(map);
     this.fitToScreen();
   }
@@ -155,6 +153,8 @@ export class MapView {
   show(map) {
     this.#map = map;
     this.#layout = layOut(map.root, this.#renderer.text);
+    this.#clicks = 0;
+    this.#lastTap = null;
     this.endLinking();
     this.#endGesture();
     this.#select(this.#topicId, this.#linkId);
@@ -430,14 +430,8 @@ export class MapView {
 
     const { layout, p } = this.#hit(at);
     const collapsed = badgeAt(layout, p);
-    if (collapsed) {
-      // The branch opens under the pointer, so a second click must not act on what is there now.
-      this.#clicks = 0;
-      this.#lastTap = null;
-      this.#listener.onToggle(collapsed.id);
-    } else {
-      this.#selectAt(at, tolerance, true);
-    }
+    if (collapsed) this.#listener.onToggle(collapsed.id);
+    else this.#selectAt(at, tolerance, true);
   }
 
   /**
