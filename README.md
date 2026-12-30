@@ -15,7 +15,15 @@ sắc, cùng thao tác và cùng định dạng file.
 | `MindFlow-Setup.exe` | Muốn cài vào máy. Không cần quyền quản trị; có biểu tượng trên màn hình nền và trong menu Start. |
 | `MindFlow.exe` | Muốn chạy ngay, không cài. Chép file này đi đâu cũng chạy được. |
 
-Hai file chưa có chữ ký số nên Windows có thể cảnh báo ở lần mở đầu tiên. Bấm **Thông tin thêm**, rồi **Vẫn chạy**.
+### Nếu Windows không cho mở
+
+Hai file chưa có chữ ký số nên Windows chặn chúng ở lần mở đầu tiên sau khi tải về.
+
+- **Hộp thoại "Windows đã bảo vệ PC của bạn"** (Windows protected your PC) chỉ có nút Không chạy (Don't run): bấm dòng chữ
+  **Thông tin thêm** (More info), rồi bấm nút **Vẫn chạy** (Run anyway) vừa hiện ra.
+- **Không có dòng Thông tin thêm, hoặc có nhắc tới Smart App Control:** tính năng này của Windows 11 chặn mọi ứng dụng lạ
+  chưa ký số và không cho mở riêng từng file. Chỉ chạy được nếu tắt nó trong Windows Security, mục App & browser control.
+  Tắt đi thì máy kém được bảo vệ hơn, và trên một số bản Windows phải cài lại máy mới bật lại được.
 
 ## Cách dùng
 

@@ -99,43 +99,6 @@ jobs:
             Start-Sleep 1
           }
           if (!(Test-Path $map)) { throw 'Uninstalling deleted the maps.' }
-      - name: PROBE 2
-        if: always()
-        continue-on-error: true
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-          $ae = [System.Windows.Automation.AutomationElement]
-          $all = [System.Windows.Automation.Condition]::TrueCondition
-          function Dump($title) {
-            foreach ($w in $ae::RootElement.FindAll('Children', $all)) {
-              if ($w.Current.ClassName -in 'Shell_TrayWnd', 'Progman', 'WorkerW') { continue }
-              $texts = $w.FindAll('Descendants', $all) | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.', '')='$($_.Current.Name)'" } | Select-Object -First 40
-              Write-Output "::notice::$title [$((Get-Process -Id $w.Current.ProcessId).ProcessName) / $($w.Current.ClassName) / $($w.Current.Name)] $(($texts -join '; ') -replace '\s+', ' ')"
-            }
-          }
-          function Press($names) {
-            foreach ($name in $names) {
-              $c = New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, $name)
-              foreach ($w in $ae::RootElement.FindAll('Children', $all)) {
-                if ($w.Current.ClassName -in 'Shell_TrayWnd', 'Progman', 'WorkerW') { continue }
-                $e = $w.FindFirst('Descendants', $c)
-                $pattern = $null
-                if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
-                  $pattern.Invoke(); Write-Output "::notice::pressed $name"; Start-Sleep 4; break
-                }
-              }
-            }
-          }
-          $file = "$env:TEMP\downloaded.exe"
-          Copy-Item dist\MindFlow-Setup.exe $file
-          Set-Content $file -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://example.com/downloaded.exe"
-          explorer.exe $file
-          Start-Sleep 8
-          Dump 'opened:'
-          Press @('More info', 'Run anyway', 'Run')
-          Dump 'after:'
-          Get-Process downloaded -ErrorAction SilentlyContinue | Stop-Process
       - name: Show the measurements
         if: always()
         run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT | ForEach-Object { "::notice::$_" } }
