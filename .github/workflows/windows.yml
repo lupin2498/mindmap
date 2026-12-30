@@ -64,18 +64,6 @@ jobs:
         run: |
           Set-Culture vi-VN
           Set-WinHomeLocation -GeoId 251
-      - name: PROBE
-        continue-on-error: true
-        run: |
-          function Say($text) { "$text" -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } | Select-Object -First 25 | Join-String -Separator ' | ' | ForEach-Object { "::notice::$_" } }
-          Say (Get-Service WinDefend | Out-String)
-          Set-Service WinDefend -StartupType Manual -ErrorAction SilentlyContinue
-          Start-Service WinDefend -ErrorAction SilentlyContinue
-          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          Say (& $mp -SignatureUpdate 2>&1 | Out-String)
-          Say (& $mp -Scan -ScanType 3 -File "$PWD\dist" -DisableRemediation 2>&1 | Out-String)
-          Say (Get-MpComputerStatus | Select-Object AMServiceEnabled,RealTimeProtectionEnabled,AntivirusSignatureLastUpdated,SmartAppControlState | Format-List | Out-String)
-          Say "SmartScreen: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -ErrorAction SilentlyContinue).SmartScreenEnabled) policy: $((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -ErrorAction SilentlyContinue).EnableSmartScreen)"
       - name: Unit tests
         run: dotnet test tests/MindFlow.Tests --logger GitHubActions
       - name: Install with the mouse
@@ -114,16 +102,39 @@ jobs:
       - name: PROBE 2
         if: always()
         continue-on-error: true
+        shell: powershell
         run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $ae = [System.Windows.Automation.AutomationElement]
+          $all = [System.Windows.Automation.Condition]::TrueCondition
+          function Dump($title) {
+            foreach ($w in $ae::RootElement.FindAll('Children', $all)) {
+              if ($w.Current.ClassName -in 'Shell_TrayWnd', 'Progman', 'WorkerW') { continue }
+              $texts = $w.FindAll('Descendants', $all) | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.', '')='$($_.Current.Name)'" } | Select-Object -First 40
+              Write-Output "::notice::$title [$((Get-Process -Id $w.Current.ProcessId).ProcessName) / $($w.Current.ClassName) / $($w.Current.Name)] $(($texts -join '; ') -replace '\s+', ' ')"
+            }
+          }
+          function Press($names) {
+            foreach ($name in $names) {
+              $c = New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, $name)
+              foreach ($w in $ae::RootElement.FindAll('Children', $all)) {
+                if ($w.Current.ClassName -in 'Shell_TrayWnd', 'Progman', 'WorkerW') { continue }
+                $e = $w.FindFirst('Descendants', $c)
+                $pattern = $null
+                if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+                  $pattern.Invoke(); Write-Output "::notice::pressed $name"; Start-Sleep 4; break
+                }
+              }
+            }
+          }
           $file = "$env:TEMP\downloaded.exe"
           Copy-Item dist\MindFlow-Setup.exe $file
           Set-Content $file -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://example.com/downloaded.exe"
           explorer.exe $file
-          foreach ($wait in 6, 10) {
-            Start-Sleep $wait
-            $open = Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.ProcessName): $($_.MainWindowTitle)" }
-            "::notice::after download: $($open -join ' | ')"
-          }
+          Start-Sleep 8
+          Dump 'opened:'
+          Press @('More info', 'Run anyway', 'Run')
+          Dump 'after:'
           Get-Process downloaded -ErrorAction SilentlyContinue | Stop-Process
       - name: Show the measurements
         if: always()
