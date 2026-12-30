@@ -124,6 +124,46 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
+    public void Touch_statistics()
+    {
+        Input.ConnectTouchScreen();
+        using var app = new RunningApp();
+        MindMapDoc doc = app.CreateMap("Touch");
+        Input.Press(Key.Tab);
+        app.Answer("One");
+        Becomes("Central Topic(One)", () => Outline(doc));
+        foreach (ProcessPriorityClass priority in new[] { ProcessPriorityClass.Normal, ProcessPriorityClass.High })
+        {
+            Process.GetCurrentProcess().PriorityClass = priority;
+            int moved = 0;
+            long longest = 0;
+            string failures = "";
+            var all = Stopwatch.StartNew();
+            for (int i = 0; i < 40 && all.Elapsed.TotalSeconds < 120; i++)
+            {
+                double before = Load(doc).Root.Children[0].OffsetY;
+                Point at = app.TopicAt(Load(doc), "One");
+                Input.Swipe((at, at + new Vector(0, i % 2 == 0 ? -90 : 90)));
+                var time = Stopwatch.StartNew();
+                while (time.Elapsed.TotalSeconds < 4 && Load(doc).Root.Children[0].OffsetY == before) Thread.Sleep(50);
+                if (Load(doc).Root.Children[0].OffsetY != before)
+                {
+                    moved++;
+                    longest = Math.Max(longest, Input.LongestPause);
+                    continue;
+                }
+
+                failures += $"; #{i}: pause {Input.LongestPause} ms, selected {app.SelectedTopic}, in front {app.IsInFront}, "
+                    + $"menu {app.HasMenu}";
+                Input.Press(Key.Escape);
+                Input.Press(Key.Escape);
+            }
+
+            Report($"{priority}: {moved} moved with pauses up to {longest} ms{failures}");
+        }
+    }
+
+    [Fact]
     public void Exports_a_picture()
     {
         using var app = new RunningApp();
