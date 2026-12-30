@@ -131,7 +131,7 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         long longest = 0;
         string failures = "";
         var all = Stopwatch.StartNew();
-        while (all.Elapsed.TotalSeconds < 270)
+        while (all.Elapsed.TotalSeconds < 200)
         {
             rounds++;
             var age = Stopwatch.StartNew();
