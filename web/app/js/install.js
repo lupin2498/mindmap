@@ -56,7 +56,9 @@ export async function keepOnDevice(onUpdate) {
   const { serviceWorker } = navigator;
   const current = registration;
   const report = () => {
-    if (current.waiting && serviceWorker.controller) onUpdate();
+    const { waiting } = current;
+    // On the first visit, there is nothing to update. Safari can name the only version as both for a moment.
+    if (waiting && serviceWorker.controller && waiting !== serviceWorker.controller) onUpdate();
   };
   current.addEventListener('updatefound', () => current.installing?.addEventListener('statechange', report));
   report();
