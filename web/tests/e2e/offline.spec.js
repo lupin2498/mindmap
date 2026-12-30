@@ -156,62 +156,34 @@ test('a half finished release never gets installed', async ({ site, page }) => {
   await expect(page.locator('#message.shown')).toContainText('Đã có bản mới');
 });
 
-for (const headless of process.platform === 'win32' ? [true, false] : [true]) {
-  test(`installs and opens in a window of its own (headless: ${headless})`, async ({
-    site,
-    browserName,
-    channel,
-  }) => {
-    test.skip(browserName !== 'chromium', 'Only Chrome and Edge let tests install an app.');
-    test.setTimeout(90_000);
-    // The windows of the other tests count as private ones, which never install anything.
-    const context = await chromium.launchPersistentContext(join(site.folder, 'profile'), {
-      channel: channel ?? 'chromium',
-      headless,
-      args: ['--bypass-app-banner-engagement-checks', '--enable-devtools-pwa-handler'],
-    });
-    const start = Date.now();
-    /** @type {string[]} */
-    const events = [];
-    const note = (/** @type {string} */ text) => events.push(`${Date.now() - start} ms: ${text}`);
-    try {
-      const [page] = context.pages();
-      await page.goto(site.url);
-      await expect(page.locator('#install-offer')).toBeVisible();
-      const { errors } = await (await context.newCDPSession(page)).send('Page.getAppManifest');
-      expect(errors).toEqual([]);
-      context.on('page', (window) => note(`page ${window.url()}`));
-
-      const session = await /** @type {Browser} */ (context.browser()).newBrowserCDPSession();
-      const app = { manifestId: site.url };
-      const targets = async () => {
-        const { targetInfos } = await session.send('Target.getTargets', { filter: [{}] });
-        note(JSON.stringify(targetInfos.map(({ type, url, targetId }) => [type, url, targetId.slice(0, 4)])));
-      };
-      /** @param {string} name @param {Promise<object>} answer */
-      const step = async (name, answer) => {
-        const limit = new Promise((resolve) => setTimeout(resolve, 15_000, 'no answer'));
-        note(`${name}: ${JSON.stringify(await Promise.race([answer, limit]).catch(String))}`);
-      };
-      await step('install', session.send('PWA.install', { ...app, installUrlOrBundleUrl: site.url }));
-      await step(
-        'settings',
-        session.send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' }),
-      );
-      await targets();
-      await step('launch', session.send('PWA.launch', app));
-      await page.waitForTimeout(3000);
-      await targets();
-      for (const window of context.pages()) {
-        const isWindow = await window.evaluate(() => matchMedia('(display-mode: standalone)').matches);
-        note(`${window.url()} ${isWindow ? 'window' : 'tab'}`);
-      }
-      if (channel) throw new Error(events.join('\n'));
-    } finally {
-      await context.close();
-    }
+test('installs and opens in a window of its own', async ({ site, browserName, channel }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome and Edge let tests install an app.');
+  // The windows of the other tests count as private ones, which never install anything.
+  const context = await chromium.launchPersistentContext(join(site.folder, 'profile'), {
+    channel: channel ?? 'chromium',
+    // Without a screen, Edge on Windows does install apps but never opens them.
+    headless: process.platform !== 'win32',
+    args: ['--bypass-app-banner-engagement-checks', '--enable-devtools-pwa-handler'],
   });
-}
+  try {
+    const [page] = context.pages();
+    await page.goto(site.url);
+    await expect(page.locator('#install-offer')).toBeVisible();
+    const { errors } = await (await context.newCDPSession(page)).send('Page.getAppManifest');
+    expect(errors).toEqual([]);
+
+    const session = await /** @type {Browser} */ (context.browser()).newBrowserCDPSession();
+    const app = { manifestId: site.url };
+    await session.send('PWA.install', { ...app, installUrlOrBundleUrl: site.url });
+    await session.send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' });
+    const [window] = await Promise.all([context.waitForEvent('page'), session.send('PWA.launch', app)]);
+    await expect(window.locator('#empty-hint')).toBeVisible();
+    expect(await window.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true);
+    await expect(window.locator('#install-offer')).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
 
 test('the pictures in the manifest have the sizes that it tells', async ({ site, page }) => {
   await page.goto(site.url);
