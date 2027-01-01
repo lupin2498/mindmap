@@ -223,7 +223,10 @@ export class App {
   async #pick(button, files) {
     const chooser = this.page.waitForEvent('filechooser');
     await this.button(button).click();
-    await (await chooser).setFiles(files);
+    const isDone = (await chooser).setFiles(files);
+    // For a folder, Playwright waits for an event that it sometimes misses in WebKit.
+    if (typeof files === 'string') isDone.catch(() => {});
+    else await isDone;
   }
 
   /** Drops files onto the page. @param {...{ name: string, text: string }} files */
