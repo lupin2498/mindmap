@@ -10,14 +10,14 @@ import { expect, test } from './app.js';
  */
 function fileWith(levels) {
   const map = toPlain({ ...newMap(`Sâu ${levels}`, 'Gốc'), id: `deep-${levels}` });
-  /** @type {any} */
-  let topic = map.root;
-  for (let level = 2; level <= levels; level++) {
-    const child = { id: String(level), text: `Tầng ${level}`, children: [] };
-    topic.children = [child];
-    topic = child;
+  let children = '[]'; // As text, because JSON.stringify does not get that deep on Windows.
+  for (let level = levels; level > 1; level--) {
+    children = `[{"id":"${level}","text":"Tầng ${level}","children":${children}}]`;
   }
-  return { name: `${levels}.json`, text: JSON.stringify(map) };
+  return {
+    name: `${levels}.json`,
+    text: JSON.stringify(map).replace('"children":[]', `"children":${children}`),
+  };
 }
 
 test('a map with more levels than a browser can store does not stop the others', async ({ app, page }) => {
