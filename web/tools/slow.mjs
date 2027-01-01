@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* Temporary: tells where the time goes. */
 export default class {
   tests = [];
