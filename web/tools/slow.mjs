@@ -11,8 +11,7 @@ export default class {
     const slowest = [...this.tests].sort((a, b) => b.ms - a.ms);
     say('Slowest', slowest.slice(0, 15).map(({ name, ms, status }) => `${ms} ${status} ${name}`));
     const folders = slowest.filter(({ name }) => name.includes('loads everything in a folder'));
-    for (const { ms, steps } of folders.slice(0, 2)) {
-      say(`Folder ${ms}`, steps.map((step) => `${step.duration} ${step.title}`));
-    }
+    const sets = ({ steps }) => steps.filter(({ title }) => title === 'Set input files').map(({ duration }) => duration);
+    say('Folders', folders.map((test) => `${test.ms} ${test.status} set: ${sets(test).join(', ')}`));
   }
 }

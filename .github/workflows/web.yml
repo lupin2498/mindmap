@@ -51,7 +51,7 @@ jobs:
       - run: npx playwright test ${{ matrix.projects }}
       # Temporary: where the time goes.
       - if: always() && matrix.install == 'webkit'
-        run: npx playwright test --project=safari load.spec picture.spec --repeat-each=5 --reporter=list,./tools/slow.mjs
+        run: npx playwright test --project=safari load.spec picture.spec -g "folder|texts that can|made once" --repeat-each=15 --reporter=list,./tools/slow.mjs
       - if: failure()
         uses: actions/upload-artifact@v6
         with:
