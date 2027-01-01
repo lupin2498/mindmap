@@ -31,6 +31,7 @@ const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir()
   channel,
   headless: mode === 'headless',
   locale: 'vi-VN',
+  args: ['--bypass-app-banner-engagement-checks', '--enable-devtools-pwa-handler'],
 });
 const titles = async () => (await Promise.all(context.pages().map((page) => page.title()))).join(' | ');
 try {
@@ -38,7 +39,7 @@ try {
   const url = 'http://localhost:8123/mindmap/';
   await page.goto(url);
   await page.waitForTimeout(1000);
-  const session = await context.newCDPSession(page);
+  const session = await context.browser().newBrowserCDPSession();
   const app = { manifestId: url };
   const send = async (method, params) => {
     try {
@@ -51,6 +52,7 @@ try {
     log(`  pages: ${await titles()}`);
   };
   await send('PWA.install', { ...app, installUrlOrBundleUrl: url });
+  await send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' });
   await send('PWA.getOsAppState', app);
   await send('PWA.launchFilesInApp', { ...app, files: [fileOf('plain.json', 'Plain')] });
   await send('PWA.launchFilesInApp', { ...app, files: [fileOf('Kế hoạch.json', 'Ke hoach')] });
