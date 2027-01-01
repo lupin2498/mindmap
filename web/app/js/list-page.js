@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { canInstall, install, onInstallable } from './install.js';
 import { backupToJson, toPlain } from './json.js';
 import { newMap } from './model.js';
+import { getSetting, setSetting } from './settings.js';
 import {
   askText,
   bindCommands,
@@ -234,12 +235,11 @@ export class ListPage {
       isAppleTouch ? 'install_offer_ios' : 'install_offer',
     );
     byId('install', HTMLElement).textContent = t(isAppleTouch ? 'install_how' : 'install');
-    byId('install-offer', HTMLElement).hidden =
-      !canInstall() || localStorage.getItem(OFFER_CLOSED_KEY) !== null;
+    byId('install-offer', HTMLElement).hidden = !canInstall() || getSetting(OFFER_CLOSED_KEY) !== null;
   }
 
   #closeOffer() {
-    localStorage.setItem(OFFER_CLOSED_KEY, 'true');
+    setSetting(OFFER_CLOSED_KEY, 'true');
     this.#showOffer();
   }
 }

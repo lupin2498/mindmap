@@ -3,6 +3,7 @@ import { getLanguage, preferredLanguage, setLanguage, t } from './i18n.js';
 import { keepOnDevice, update } from './install.js';
 import { ListPage } from './list-page.js';
 import { MapLoader } from './map-loader.js';
+import { getSetting, setSetting } from './settings.js';
 import { MapStore } from './store.js';
 import { byId, dialogClosed, errorText, fillTexts, hideMessage, showMessage } from './ui.js';
 
@@ -128,7 +129,7 @@ function offerUpdate() {
 
 byId('language', HTMLElement).onclick = () => {
   const language = getLanguage() === 'vi' ? 'en' : 'vi';
-  localStorage.setItem(LANGUAGE_KEY, language);
+  setSetting(LANGUAGE_KEY, language);
   applyLanguage(language);
 };
 addEventListener('hashchange', route);
@@ -140,7 +141,7 @@ document.addEventListener('visibilitychange', () => {
 });
 store.onChangeElsewhere(refresh);
 
-const savedLanguage = localStorage.getItem(LANGUAGE_KEY);
+const savedLanguage = getSetting(LANGUAGE_KEY);
 applyLanguage(savedLanguage === 'vi' || savedLanguage === 'en' ? savedLanguage : preferredLanguage());
 byId('starting', HTMLElement).remove();
 route();

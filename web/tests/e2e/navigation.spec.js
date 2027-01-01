@@ -165,3 +165,28 @@ test('takes over a change that another window made just after this one saved', a
   await app.put(changed);
   await expect(page.locator('#map-title')).toHaveText('Từ cửa sổ kia');
 });
+
+/** Like a browser that blocks cookies. @param {import('@playwright/test').Page} page @param {string[]} names */
+const refuse = (page, ...names) =>
+  page.addInitScript((list) => {
+    const get = () => {
+      throw new DOMException('Access is denied.', 'SecurityError');
+    };
+    for (const name of list) Object.defineProperty(window, name, { get });
+  }, names);
+
+test('works without the small settings that a browser can refuse to keep', async ({ app, page }) => {
+  await refuse(page, 'localStorage');
+  await app.open(sampleMap());
+  await app.button('Quay lại').click();
+  await page.locator('#language').click();
+  await expect(app.button('New mind map')).toBeVisible();
+});
+
+test('starts and says so when the browser refuses to keep anything', async ({ app, page }) => {
+  await refuse(page, 'localStorage', 'indexedDB');
+  await page.goto('./');
+  await expect(app.message).toHaveText('Không mở được sơ đồ: Access is denied.');
+  await page.locator('#language').click();
+  await expect(app.button('New mind map')).toBeVisible();
+});
