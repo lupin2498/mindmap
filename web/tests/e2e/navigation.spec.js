@@ -204,20 +204,7 @@ test('shows a new name from another window without a step to undo', async ({ app
 test('takes over a change that another window made just after this one saved', async ({ app, page }) => {
   await app.open(sampleMap());
   await app.click('c');
-  // The news of its own saving reaches a busy window late.
-  await page.evaluate(() => {
-    const { set } = /** @type {PropertyDescriptor} */ (
-      Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')
-    );
-    let isFirst = true;
-    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
-      set(listener) {
-        const delay = isFirst ? 600 : 0;
-        isFirst = false;
-        set?.call(this, () => setTimeout(listener, delay));
-      },
-    });
-  });
+  await app.delayNextSaved();
   await page.keyboard.press('Space');
   await page.waitForTimeout(100);
   const changed = { ...sampleMap(), title: 'Từ cửa sổ kia', updatedAt: Date.now() + 1000 };

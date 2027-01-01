@@ -98,13 +98,18 @@ export class MapStore {
    * @returns {Promise<T>}
    */
   async #run(mode, work) {
+    // A window that is closed now still stores this, but is gone by then. The others get to read it after that.
+    const announce = () => this.#channel.postMessage(mode);
+    if (mode === 'readwrite') addEventListener('pagehide', announce);
     try {
       return await transact(await this.#open(), mode, work);
     } catch (error) {
       // Browsers lose the connection now and then, such as iPhones while the app is in the background.
       console.warn('Trying again with a new connection:', error);
       this.#database = null;
-      return transact(await this.#open(), mode, work);
+      return await transact(await this.#open(), mode, work);
+    } finally {
+      removeEventListener('pagehide', announce);
     }
   }
 

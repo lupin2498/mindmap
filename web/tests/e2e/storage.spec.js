@@ -188,3 +188,22 @@ test('shows the same in two windows that change the same map in the same moment'
       await expect.poll(async () => (await pictureIn(app)) === (await pictureIn(other))).toBe(true);
   }
 });
+
+test('shows the last change of a window that goes away before it has heard that it is stored', async ({
+  app,
+  page,
+  context,
+}) => {
+  await app.open(sampleMap());
+  const other = await openWindow(context, page.url());
+  await expect(other.page).toHaveTitle('Sample - MindFlow');
+  const before = await pictureIn(other);
+  await app.click('c');
+  await app.delayNextSaved();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(100);
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.goto('about:blank');
+  await expect.poll(async () => (await pictureIn(other)) === before).toBe(false);
+});

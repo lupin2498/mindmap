@@ -77,6 +77,23 @@ export class App {
     );
   }
 
+  /** Lets the page hear late that its next change is stored, as on a busy device. */
+  async delayNextSaved() {
+    await this.page.evaluate(() => {
+      const { set } = /** @type {PropertyDescriptor} */ (
+        Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')
+      );
+      let isFirst = true;
+      Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+        set(listener) {
+          const delay = isFirst ? 600 : 0;
+          isFirst = false;
+          set?.call(this, () => setTimeout(listener, delay));
+        },
+      });
+    });
+  }
+
   /**
    * Makes the app wait for the stored maps, like on a busy device: what it asks for from now on has its turn
    * after `release`, in the same order.
