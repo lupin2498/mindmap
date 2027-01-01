@@ -128,18 +128,19 @@ export class App {
       .toEqual(children);
   }
 
-  /** Where a topic is in the window. @param {string} topicId */
+  /** Where a topic is in the window, as soon as its map is open. @param {string} topicId */
   async rectOf(topicId) {
-    const rect = await this.page.evaluate(
-      async ([script, id]) => {
+    const script = await this.script('main.js');
+    const rectOf = () =>
+      this.page.evaluate(async ([script, id]) => {
         const { editor } = await import(script);
         const { left, top, width, height } = editor.view.screenRectOf(id) ?? {};
         return { left, top, right: left + width, bottom: top + height };
-      },
-      /** @type {const} */ ([await this.script('main.js'), topicId]),
-    );
-    expect(rect.left, `"${topicId}" should be on the map`).toEqual(expect.any(Number));
-    return rect;
+      }, /** @type {const} */ ([script, topicId]));
+    await expect
+      .poll(async () => (await rectOf()).left, { message: `"${topicId}" should be on the map` })
+      .toEqual(expect.any(Number));
+    return rectOf();
   }
 
   /** The middle of a topic in the window. @param {string} topicId */
