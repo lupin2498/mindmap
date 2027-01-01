@@ -63,7 +63,7 @@ export class EditorPage {
   });
 
   #commands = {
-    back: command('back', 'back', '', () => this.#leave()),
+    back: command('back', 'back', 'Alt+←', () => this.#leave()),
     undo: command('undo', 'undo', 'Ctrl+Z', () => this.#editor?.undo()),
     redo: command('redo', 'redo', 'Ctrl+Y', () => this.#editor?.redo()),
     arrange: command('auto_arrange', 'arrange', '', () => this.#editor?.autoArrange()),
@@ -108,6 +108,8 @@ export class EditorPage {
     'Ctrl+_': this.#commands.zoomOut.run,
     'Ctrl+E': this.#commands.export.run,
     'Ctrl+S': () => this.#reportSaved(),
+    // Browsers go back on their own, but not always to the list, and not on a Mac.
+    'Alt+ArrowLeft': this.#commands.back.run,
   };
 
   /**
@@ -261,7 +263,7 @@ export class EditorPage {
     const run = this.#keys[keys];
     // Buttons need Enter, Space and Tab for themselves.
     const isOnButton = event.target instanceof HTMLButtonElement;
-    if (!run || (isOnButton && !keys.startsWith('Ctrl+'))) return;
+    if (!run || (isOnButton && !/^(Ctrl|Alt)\+/.test(keys))) return;
     event.preventDefault();
     if (!event.repeat || REPEATED_KEYS.test(keys)) run();
   }

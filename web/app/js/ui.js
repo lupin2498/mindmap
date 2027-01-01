@@ -50,7 +50,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const WINDOWS_FOLDER = String.raw`%APPDATA%\MindFlow\maps`;
 
 /** @param {string} keys Such as "Ctrl+Z". */
-const shortcutText = (keys) => (isMac ? keys.replace('Ctrl+', '⌘') : keys);
+const shortcutText = (keys) => (isMac ? keys.replace('Ctrl+', '⌘').replace('Alt+', '⌥') : keys);
 
 /**
  * Something the user can do, as a button or in a menu.

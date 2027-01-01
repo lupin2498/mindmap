@@ -30,6 +30,22 @@ test('goes back to the list only, while the last change is still being saved', a
   await expect(page).toHaveURL(/mindmap\/(#\/)?$/);
 });
 
+test('goes back to the list with the keyboard, however the map was opened', async ({ app, page }) => {
+  await app.openList(sampleMap());
+  await page.goto('about:blank');
+  await page.goto('./#/map/sample-id');
+  await expect(page).toHaveTitle('Sample - MindFlow');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page.getByRole('link')).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveTitle('Sample - MindFlow');
+  // Buttons keep other keys for themselves.
+  await app.button('Quay lại').focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(page.getByRole('link')).toBeFocused();
+});
+
 test('closes a dialog with the page that it belongs to', async ({ app, page }) => {
   await app.open(sampleMap());
   await app.click('c');
