@@ -87,4 +87,15 @@ test.describe('a finger that is down', () => {
     await fingers();
     expect((await app.state()).topicId).toBeNull();
   });
+
+  test('can be on the map while another one slides over the title', async ({ app, page }) => {
+    await app.open(sampleMap());
+    expect(await page.evaluate(() => document.elementFromPoint(150, 30)?.id)).toBe('map-title');
+    await put({ x: 150, y: 30 });
+    await fingers({ x: 250, y: 30 });
+    await fingers({ x: 250, y: 30 }, await app.positionOf('b'));
+    await fingers();
+    expect((await app.state()).topicId).toBe('b');
+    expect(app.errors).toEqual([]); // Chrome complains about attempts to stop touches that it scrolls with.
+  });
 });

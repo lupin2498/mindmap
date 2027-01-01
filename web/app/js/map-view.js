@@ -114,9 +114,10 @@ export class MapView {
     canvas.addEventListener('wheel', (event) => this.#onWheel(event), { passive: false });
     canvas.addEventListener('keydown', () => (this.#input = 'keyboard'));
     // Without this, browsers send a click after each tap, which would press what a dialog has put in its place.
-    for (const type of ['touchstart', 'touchend']) {
-      canvas.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-    }
+    // They complain about attempts to stop a touch while another finger scrolls.
+    const stop = (/** @type {TouchEvent} */ event) => event.cancelable && event.preventDefault();
+    canvas.addEventListener('touchstart', stop, { passive: false });
+    canvas.addEventListener('touchend', stop, { passive: false });
 
     new ResizeObserver(() => this.#onResize()).observe(canvas);
     // Fires as well when the window moves to a screen with another scale.
