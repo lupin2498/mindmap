@@ -20,6 +20,7 @@ const list = new ListPage(store, goTo, () => loader.choose());
 export const editor = new EditorPage(store, leaveEditor);
 
 let isUpdateReady = false;
+let isLeaving = false;
 let routeCount = 0;
 
 /** @param {string | null} id */
@@ -44,6 +45,7 @@ async function route() {
   const id = addressedId();
   const openId = editor.mapId;
   if (id !== null && id === openId) {
+    isLeaving = false;
     await editor.refresh();
     return;
   }
@@ -53,6 +55,7 @@ async function route() {
   // Not before, because the open map can still change while the next one is read.
   const canLeave = openId === null || (await editor.canLeave());
   if (count !== routeCount) return;
+  isLeaving = false;
   if (!canLeave) {
     history.pushState({ isAfterList: id === null }, '', addressOf(openId));
     return;
@@ -94,6 +97,8 @@ function showPage(page) {
 }
 
 function leaveEditor() {
+  if (isLeaving) return; // One more step back would leave the app.
+  isLeaving = true;
   if (history.state?.isAfterList) history.back();
   else location.replace(addressOf(null));
 }

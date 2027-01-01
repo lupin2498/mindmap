@@ -6,6 +6,29 @@ const otherMap = () => ({ ...sampleMap(), id: 'other', title: 'Other', updatedAt
 /** Goes straight to another address, like a bookmark. @param {import('@playwright/test').Page} page @param {string} id */
 const goTo = (page, id) => page.evaluate((address) => void (location.hash = address), `#/map/${id}`);
 
+test('goes back to the list only, however often the button is pressed', async ({ app, page }) => {
+  await app.open(sampleMap());
+  await page.locator('[data-command="back"]').evaluate((/** @type {HTMLButtonElement} */ button) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.getByRole('link')).toBeVisible();
+  await expect(page).toHaveURL(/mindmap\/(#\/)?$/);
+});
+
+test('goes back to the list only, while the last change is still being saved', async ({ app, page }) => {
+  await app.open(sampleMap());
+  await app.click('c');
+  const release = await app.holdStore();
+  await page.keyboard.press('Space');
+  await app.button('Quay lại').click();
+  await expect(page).toHaveURL(/mindmap\/(#\/)?$/);
+  await app.button('Quay lại').click();
+  await release();
+  await expect(page.getByRole('link')).toBeVisible();
+  await expect(page).toHaveURL(/mindmap\/(#\/)?$/);
+});
+
 test('saves what changes in a map that was opened straight after another', async ({ app, page }) => {
   await app.openList(sampleMap(), otherMap());
   await goTo(page, 'sample-id');
