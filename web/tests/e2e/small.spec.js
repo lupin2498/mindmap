@@ -1,7 +1,7 @@
 /* Windows that are small, which is also what zooming in by 400 % comes down to, or that change their size. */
 
 import { sampleMap } from '../unit/maps.js';
-import { expect, test } from './app.js';
+import { agedMap, expect, test } from './app.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -82,4 +82,33 @@ test.describe('in a very small window', () => {
     await app.drop({ name: 'a.json', text: JSON.stringify({ ...sampleMap({ b: { text: 'other' } }) }) });
     await expectAllInReach(page);
   });
+});
+
+for (const [width, height] of [
+  [568, 320],
+  [375, 553],
+  [320, 256],
+]) {
+  test.describe(`an empty list of ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test('shows the first steps below the offer to install', async ({ app, page }) => {
+      await app.openList();
+      await page.evaluate(() => dispatchEvent(new Event('beforeinstallprompt')));
+      const offer = await page.locator('#install-offer').boundingBox();
+      const hint = await page.locator('#empty-hint p').boundingBox();
+      expect(hint?.y).toBeGreaterThanOrEqual((offer?.y ?? 0) + (offer?.height ?? 0));
+      await page.locator('#load-first').click({ trial: true });
+      await app.button('Cài ứng dụng').click({ trial: true });
+      await app.button('Sơ đồ tư duy mới').click({ trial: true });
+    });
+  });
+}
+
+test('the last map of a long list is not under the button for new ones', async ({ app, page }) => {
+  await app.openList(...Array.from({ length: 12 }, (_, i) => agedMap(`map-${i}`, `Map ${i}`, i)));
+  await page.locator('.scroller').evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  const last = await page.locator('li.card').last().boundingBox();
+  const button = await app.button('Sơ đồ tư duy mới').boundingBox();
+  expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(button?.y ?? 0);
 });
