@@ -1,4 +1,4 @@
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+﻿Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class Win {
@@ -28,8 +28,10 @@ function Of([string]$type, $window) {
 function Browser-Windows { [Win]::All() | Where-Object { $_[1] -like 'Chrome_WidgetWin*' } }
 function Show-Browser {
   foreach ($w in Browser-Windows) {
-    $names = foreach ($type in 'Button', 'CheckBox', 'Text') { foreach ($e in Of $type $w) { if ($e.Current.Name) { "$type '$($e.Current.Name)'" } } }
-    "  window '$($w[2])': $(($names | Select-Object -First 60) -join '; ')"
+    $texts = foreach ($e in Of 'Text' $w) { if ($e.Current.Name) { "'$($e.Current.Name)'" } }
+    $buttons = @(Of 'Button' $w | Where-Object { $_.Current.Name -match 'Open|Allow|Undo|Hoàn tác' } | ForEach-Object { $_.Current.Name })
+    $line = "  window '$($w[2])': $(($texts | Select-Object -First 12) -join ' ')"
+    "$($line.Substring(0, [Math]::Min(260, $line.Length))) [$($buttons -join ', ')]"
   }
 }
 function Press([string]$name) {
