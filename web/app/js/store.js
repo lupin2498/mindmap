@@ -38,11 +38,30 @@ export class MapStore {
    * @returns {Promise<MindMap>} The map with the time of saving.
    */
   async save(map) {
-    // Never the same time twice, because windows tell by the time whether they show the newest version.
-    const now = Date.now();
-    const saved = { ...map, updatedAt: now === map.updatedAt ? now + 1 : now };
+    const saved = savedNow(map);
     await this.put(saved);
     return saved;
+  }
+
+  /**
+   * Reads and saves in one go. A window that got the map in between would bring the old title back.
+   * @param {string} id
+   * @param {string} title
+   * @returns {Promise<boolean>} Whether the map is still there.
+   */
+  async rename(id, title) {
+    let isThere = false;
+    await this.#run('readwrite', (maps) => {
+      const request = maps.get(id);
+      request.onsuccess = () => {
+        const map = request.result && read(request.result);
+        isThere = Boolean(map);
+        if (map) maps.put(toPlain(savedNow({ ...map, title })));
+      };
+      return request;
+    });
+    if (isThere) this.#saved();
+    return isThere;
   }
 
   /**
@@ -55,8 +74,7 @@ export class MapStore {
       const requests = maps.map((map) => stored.put(toPlain(map)));
       return requests[requests.length - 1];
     });
-    this.#channel.postMessage('put');
-    this.#keep();
+    this.#saved();
   }
 
   /** @param {string} id */
@@ -65,10 +83,11 @@ export class MapStore {
     this.#channel.postMessage('delete');
   }
 
-  /** Asks the browser not to clear the maps when it runs out of space. */
-  #keep() {
+  #saved() {
+    this.#channel.postMessage('put');
     if (this.#isKept) return;
     this.#isKept = true;
+    // Asks the browser not to clear the maps when it runs out of space.
     navigator.storage?.persist?.().catch(console.warn);
   }
 
@@ -93,6 +112,13 @@ export class MapStore {
     this.#database ??= openDatabase();
     return this.#database;
   }
+}
+
+/** @param {MindMap} map */
+function savedNow(map) {
+  // Never the same time twice, because windows tell by the time whether they show the newest version.
+  const now = Date.now();
+  return { ...map, updatedAt: now === map.updatedAt ? now + 1 : now };
 }
 
 /** @param {unknown} value */
@@ -132,5 +158,6 @@ const transact = (database, mode, work) =>
     transaction.oncomplete = () => resolve(request.result);
     transaction.onabort = () => reject(transaction.error);
     // Does not wait for this page to hear of the result, so closing it right after an edit loses nothing.
-    transaction.commit?.();
+    // Work that goes on with the result still needs the transaction.
+    if (!request.onsuccess) transaction.commit?.();
   });

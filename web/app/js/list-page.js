@@ -180,9 +180,7 @@ export class ListPage {
     });
     if (!newTitle || newTitle === title) return;
     await this.#tryChange(async () => {
-      const map = await this.#store.load(id);
-      if (map) await this.#store.save({ ...map, title: newTitle });
-      else showMessage(t('map_not_found'));
+      if (!(await this.#store.rename(id, newTitle))) showMessage(t('map_not_found'));
     });
     await this.reload(id);
   }

@@ -185,6 +185,27 @@ test('shows what another window does', async ({ app, page, context }) => {
   await expect(page.getByText('Chưa có sơ đồ nào.')).toBeVisible();
 });
 
+test('says so when another window has deleted the map that gets a new name', async ({
+  app,
+  page,
+  context,
+}) => {
+  await app.openList(A);
+  await page.getByRole('link').focus();
+  await page.keyboard.press('F2');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('link').focus();
+  await other.keyboard.press('Delete');
+  await other.keyboard.press('Enter');
+  await expect(other.getByRole('link')).toHaveCount(0);
+
+  await app.answer('Tên mới');
+  await expect(app.message).toHaveText('Không tìm thấy sơ đồ');
+  await expect(page.getByRole('link')).toHaveCount(0);
+  expect(await app.stored('a')).toBeNull();
+});
+
 test.describe('what comes from elsewhere does not move the user', () => {
   /** @param {import('@playwright/test').Page} page */
   const comeBack = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

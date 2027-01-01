@@ -129,6 +129,22 @@ test('stays at the map that the user went back to', async ({ app, page }) => {
   await expect(page).toHaveTitle('Sample - MindFlow');
 });
 
+test('opens a map with the name that it was given just before', async ({ app, page }) => {
+  await app.openList(sampleMap());
+  const release = await app.holdStore();
+  await page.getByRole('listitem').getByRole('button').click();
+  await app.menuItem('Đổi tên').click();
+  await app.answer('Renamed');
+  await page.getByRole('link').click();
+  await release();
+  await expect(page).toHaveTitle('Renamed - MindFlow');
+
+  await app.click('c');
+  await page.keyboard.press('Space');
+  await app.expectTopic('c', { collapsed: true });
+  expect((await app.stored('sample-id')).title).toBe('Renamed');
+});
+
 test('says why a map cannot be opened', async ({ app, page }) => {
   await app.openList(sampleMap());
   await page.evaluate(() => {
