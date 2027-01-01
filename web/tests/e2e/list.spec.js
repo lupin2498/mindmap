@@ -175,6 +175,21 @@ test('offers to be installed where the browser can do that', async ({ app, page 
   await expect(page).toHaveTitle('Asked');
 });
 
+test('leaves it to the browser to ask about installing, however often the button is pressed', async ({
+  app,
+  page,
+}) => {
+  await app.openList(A);
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    // The user has not answered yet.
+    dispatchEvent(Object.assign(event, { prompt: () => new Promise(() => {}) }));
+  });
+  await app.button('Cài ứng dụng').dblclick({ delay: 100 });
+  await page.waitForTimeout(100);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
 test('shows what another window does', async ({ app, page, context }) => {
   await app.openList(A);
   const other = await context.newPage();
