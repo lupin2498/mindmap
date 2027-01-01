@@ -155,7 +155,7 @@ export class EditorPage {
 
   close() {
     this.#isDirty = false; // What is unsaved by now has been given up.
-    this.view.endLinking();
+    this.view.stop();
     this.#editor = null;
   }
 

@@ -156,9 +156,14 @@ export class MapView {
     this.#layout = layOut(map.root, this.#renderer.text);
     this.#clicks = 0;
     this.#lastTap = null;
+    this.stop();
+    this.#select(this.#topicId, this.#linkId);
+  }
+
+  /** Ends whatever the user is in the middle of. */
+  stop() {
     this.endLinking();
     this.#endGesture();
-    this.#select(this.#topicId, this.#linkId);
   }
 
   /** @param {string | null} id */
@@ -288,6 +293,10 @@ export class MapView {
 
     if (event.pointerType !== 'touch') this.#trackLink(at);
     if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (event.buttons === 0 && !gesture.isFinger) {
+      this.#endGesture(); // The button went up where the browser did not see it.
+      return;
+    }
 
     const { dragDistance } = gesture.isFinger ? FINGER : PRECISE;
     if (
