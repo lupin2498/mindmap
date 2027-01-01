@@ -153,6 +153,7 @@ export class EditorPage {
   }
 
   close() {
+    this.#isDirty = false; // What is unsaved by now has been given up.
     this.view.endLinking();
     this.#editor = null;
   }

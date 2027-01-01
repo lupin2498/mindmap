@@ -60,6 +60,24 @@ test('opens a new map without asking for one more', async ({ app, page }) => {
   await expect(page.locator('dialog')).toHaveCount(0);
 });
 
+test('stops asking about changes that the user gave up', async ({ app, page }) => {
+  await app.open(sampleMap());
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new Error('Hết chỗ');
+    };
+  });
+  await app.click('c');
+  await page.keyboard.press('Space');
+  await expect(app.message).toContainText('Hết chỗ');
+  expect(await app.asksBeforeClosing()).toBe(true);
+  await app.button('Quay lại').click();
+  await app.button('Vẫn đóng').click();
+  await expect(page.locator('#list-page')).toBeVisible();
+  expect(await app.asksBeforeClosing()).toBe(false);
+  app.errors.length = 0;
+});
+
 test('saves what changes in a map that was opened straight after another', async ({ app, page }) => {
   await app.openList(sampleMap(), otherMap());
   await goTo(page, 'sample-id');
