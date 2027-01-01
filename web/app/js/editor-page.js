@@ -40,6 +40,7 @@ export class EditorPage {
 
   #savedAt = 0;
   #isDirty = false;
+  #isDrawingPicture = false;
   /** @type {Promise<boolean> | null} */
   #saving = null;
 
@@ -379,9 +380,12 @@ export class EditorPage {
   }
 
   async #export() {
+    if (this.#isDrawingPicture) return; // A huge map takes a while, and people press again or leave.
     try {
-      const picture = await this.view.toPng();
-      const file = new File([picture], fileName(this.#open.map.title, 'png'), { type: 'image/png' });
+      const name = fileName(this.#open.map.title, 'png');
+      this.#isDrawingPicture = true;
+      const picture = await this.view.toPng().finally(() => (this.#isDrawingPicture = false));
+      const file = new File([picture], name, { type: 'image/png' });
       const isDownload = await deliver(file);
       if (!isDownload) return;
       const action = canShare(file) ? { text: t('share'), run: () => void share(file) } : undefined;

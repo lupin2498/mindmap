@@ -15,9 +15,17 @@ const GHOST_ALPHA = 'A0';
 const ARROW_LENGTH = 8;
 
 const PICTURE_SCALE = 2;
-const MAX_PICTURE_SIDE = 8192;
-/** Tried in turn, because browsers silently draw nothing on a canvas that is too big for them. */
-const PICTURE_AREAS = [MAX_PICTURE_SIDE ** 2, 4096 ** 2, 2048 ** 2];
+const PICTURE_MARGIN = 8;
+/**
+ * The longest side and the largest area, tried in turn because browsers silently draw nothing on a canvas that is too
+ * big for them. Maps grow in height, so a low limit on the sides would leave nothing to read on a big one.
+ */
+const PICTURE_LIMITS = [
+  { side: 32767, area: 8192 ** 2 },
+  { side: 32767, area: 4096 ** 2 },
+  { side: 8192, area: 4096 ** 2 },
+  { side: 4096, area: 2048 ** 2 },
+];
 
 /** Draws a map, on screen and for export, with the colours and sizes of MindFlow for Android. */
 export class MapRenderer {
@@ -101,10 +109,13 @@ export class MapRenderer {
    * @returns {Promise<Blob>} A PNG file.
    */
   async toPng(layout, links) {
-    const { left, top, width, height } = layout.bounds;
-    const largest = Math.min(PICTURE_SCALE, MAX_PICTURE_SIDE / Math.max(width, height));
-    for (const area of PICTURE_AREAS) {
-      const scale = Math.min(largest, Math.sqrt(area / (width * height)));
+    const { left, top, width, height } = this.#areaOf(layout, links);
+    for (const { side, area } of PICTURE_LIMITS) {
+      const scale = Math.min(
+        PICTURE_SCALE,
+        side / Math.max(width, height),
+        Math.sqrt(area / (width * height)),
+      );
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.floor(width * scale));
       canvas.height = Math.max(1, Math.floor(height * scale));
@@ -124,6 +135,20 @@ export class MapRenderer {
       }
     }
     throw new Error('The browser cannot draw a picture of this size.');
+  }
+
+  /**
+   * Everything that is drawn. Notes on links can stick out further than the topics.
+   * @param {Layout} layout
+   * @param {readonly Link[]} links
+   * @returns {Rect}
+   */
+  #areaOf(layout, links) {
+    return links.reduce((area, link) => {
+      const curve = link.label !== '' && linkCurve(layout, link);
+      if (!curve) return area;
+      return area.union(labelRect(curve.middle, link.label, this.text).inflate(PICTURE_MARGIN));
+    }, layout.bounds);
   }
 
   /**

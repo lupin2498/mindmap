@@ -238,7 +238,7 @@ export class MapView {
   }
 
   /** The whole map as a PNG file, whatever part of it is on screen. */
-  toPng() {
+  async toPng() {
     if (!this.#layout || !this.#map) throw new Error('No map is open.');
     return this.#renderer.toPng(this.#layout, this.#map.links);
   }
