@@ -77,6 +77,43 @@ export class App {
     );
   }
 
+  /**
+   * Makes the app wait for the stored maps, like on a busy device: what it asks for from now on has its turn
+   * after `release`, in the same order.
+   * @returns {Promise<() => Promise<void>>} `release`
+   */
+  async holdStore() {
+    const hold = await this.page.evaluateHandle(async () => {
+      /** @type {IDBDatabase} */
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('mindflow');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const transaction = database.transaction('maps', 'readwrite');
+      const done = new Promise((resolve) => (transaction.oncomplete = resolve));
+      let isHeld = true;
+      // A transaction lasts for as long as there are requests in it.
+      const keepOpen = () => {
+        if (isHeld) transaction.objectStore('maps').count().onsuccess = keepOpen;
+      };
+      keepOpen();
+      return {
+        async release() {
+          isHeld = false;
+          await done;
+          database.close();
+        },
+      };
+    });
+    return () => hold.evaluate(({ release }) => release());
+  }
+
+  /** Whether the browser would ask before it closes the window. */
+  async asksBeforeClosing() {
+    return this.page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  }
+
   /** Waits until the topic is stored with these values. @param {string} id @param {Record<string, unknown>} values */
   async expectTopic(id, values) {
     await expect.poll(async () => findTopic((await this.stored('sample-id')).root, id)).toMatchObject(values);

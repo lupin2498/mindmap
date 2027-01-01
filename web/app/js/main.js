@@ -47,13 +47,17 @@ async function route() {
     await editor.refresh();
     return;
   }
-  if (openId !== null && !(await editor.canLeave())) {
-    history.pushState({ isAfterList: true }, '', addressOf(openId));
-    return;
-  }
 
   const map = id === null ? null : await load(id);
   if (count !== routeCount) return; // The user has gone elsewhere meanwhile.
+  // Not before, because the open map can still change while the next one is read.
+  const canLeave = openId === null || (await editor.canLeave());
+  if (count !== routeCount) return;
+  if (!canLeave) {
+    history.pushState({ isAfterList: id === null }, '', addressOf(openId));
+    return;
+  }
+
   if (map) {
     if (!listPage.hidden) history.replaceState({ isAfterList: true }, '');
     showPage(editorPage);
