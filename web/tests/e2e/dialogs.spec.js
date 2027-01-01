@@ -56,3 +56,41 @@ test.describe('a key that stays down does not answer what it opened', () => {
     await expect(page.locator('#map-title')).toHaveText('Huế');
   });
 });
+
+test.describe('Enter that finishes a word of an input method does not finish the topic', () => {
+  test('as Chrome tells it', async ({ app, page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chrome and Edge let tests use an input method.');
+    await app.open(sampleMap());
+    await app.click('b');
+    await page.keyboard.press('F2');
+    await expect(page.locator('dialog textarea')).toBeFocused();
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.imeSetComposition', { text: 'にほん', selectionStart: 3, selectionEnd: 3 });
+    await session.send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown', // Nothing but this arrives of a key that the input method takes.
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 229,
+    });
+    await expect(page.locator('dialog textarea')).toHaveValue('にほん');
+    await session.send('Input.insertText', { text: '日本' });
+    await page.keyboard.press('Enter');
+    await app.expectTopic('b', { text: '日本' });
+  });
+
+  test('as Safari tells it', async ({ app, page }) => {
+    await app.open(sampleMap());
+    await app.click('b');
+    await page.keyboard.press('F2');
+    const box = page.locator('dialog textarea');
+    await box.fill('日本');
+    // There the word is already finished, and only this code tells that the key was for the input method.
+    await box.evaluate((node) => {
+      const options = { key: 'Enter', code: 'Enter', keyCode: 229, bubbles: true, cancelable: true };
+      node.dispatchEvent(new KeyboardEvent('keydown', options));
+    });
+    await expect(box).toBeVisible();
+    await page.keyboard.press('Enter');
+    await app.expectTopic('b', { text: '日本' });
+  });
+});

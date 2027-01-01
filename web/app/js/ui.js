@@ -249,8 +249,9 @@ export async function askText({ heading, hint, text, ok, isMultiline = false }) 
     box.rows = 1;
     box.oninput = grow;
     box.onkeydown = (event) => {
-      // Input methods for Vietnamese, Chinese and others use Enter to finish a word.
-      if (event.key !== 'Enter' || event.isComposing) return;
+      // Input methods for Vietnamese, Chinese and others use Enter to finish a word. Safari has finished it before
+      // it tells of the key, and marks the key with this code.
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
       // A touch keyboard has no Shift+Enter, so there Enter is the only way to a new line.
       const isNewLine = isTouch() ? !event.ctrlKey && !event.metaKey : event.shiftKey;
       if (isNewLine) return;
