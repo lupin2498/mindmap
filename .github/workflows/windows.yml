@@ -1,0 +1,109 @@
+name: Windows
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+      - name: Use exactly this .NET SDK
+        # Another compiler gives another exe. See PathMap in MindFlow.csproj.
+        run: dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+      - name: Unit tests
+        run: dotnet test tests/MindFlow.Tests --logger GitHubActions
+      - name: Build
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+          dotnet build src/MindFlow -c Release
+          mkdir -p dist
+          makensis -V2 installer/MindFlow.nsi
+          cp src/MindFlow/bin/Release/net472/MindFlow.exe dist/
+      - name: Show the hashes
+        working-directory: dist
+        run: sha256sum * | sed 's/^/::notice::/'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MindFlow
+          path: dist
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # The server editions of Windows 10 and Windows 11.
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      MINDFLOW_EXE: C:\Users\runneradmin\AppData\Local\Programs\MindFlow\MindFlow.exe
+      MINDFLOW_SETUP: ${{ github.workspace }}\dist\MindFlow-Setup.exe
+      MINDFLOW_SCREENSHOTS: ${{ github.workspace }}\screenshots
+      MINDFLOW_REPORT: ${{ github.workspace }}\report.txt
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+      - uses: actions/download-artifact@v7
+        with:
+          name: MindFlow
+          path: dist
+      - name: Use the region of most users
+        # Vietnamese dates and decimal commas, and Vietnamese as the first language of setup and app.
+        run: |
+          Set-Culture vi-VN
+          Set-WinHomeLocation -GeoId 251
+      - name: Unit tests
+        run: dotnet test tests/MindFlow.Tests --logger GitHubActions
+      - name: Install with the mouse
+        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Setup
+      - name: Install again without questions
+        run: |
+          $setup = Start-Process dist\MindFlow-Setup.exe /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
+          foreach ($file in $env:MINDFLOW_EXE,
+              "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MindFlow.lnk",
+              "$([Environment]::GetFolderPath('Desktop'))\MindFlow.lnk") {
+            if (!(Test-Path $file)) { throw "Setup did not create $file." }
+          }
+      - name: Try the installed app
+        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage!=Setup
+      - name: Uninstall
+        run: |
+          # Setup must not replace the app while it runs.
+          $app = Start-Process $env:MINDFLOW_EXE -PassThru
+          Start-Sleep 3
+          $setup = Start-Process dist\MindFlow-Setup.exe /S -Wait -PassThru
+          Stop-Process $app
+          if ($setup.ExitCode -ne 2) { throw "Setup ended with exit code $($setup.ExitCode) while the app was running." }
+          Start-Sleep 1
+
+          $map = "$env:APPDATA\MindFlow\maps\keep.json"
+          New-Item $map -Force | Out-Null
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MindFlow'
+          $folder = Split-Path $env:MINDFLOW_EXE
+          & "$folder\Uninstall.exe" /S
+          for ($i = 0; (Test-Path $folder) -or (Test-Path $key); $i++) {
+            if ($i -eq 30) { throw 'Uninstalling did not finish.' }
+            Start-Sleep 1
+          }
+          if (!(Test-Path $map)) { throw 'Uninstalling deleted the maps.' }
+      - name: Show the measurements
+        if: always()
+        run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT | ForEach-Object { "::notice::$_" } }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Screenshots ${{ matrix.os }}
+          path: screenshots

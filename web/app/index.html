@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src 'self'; img-src 'self'; manifest-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MindFlow</title>
+    <meta name="google" content="notranslate" />
+    <meta
+      name="description"
+      content="Vẽ sơ đồ tư duy trên điện thoại và máy tính, dùng được cả khi không có mạng."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#4C6EF5" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <!-- Appears if the app has not started after a few seconds. -->
+    <p id="starting">
+      MindFlow cần trình duyệt mới hơn.<br />Bạn hãy cập nhật trình duyệt rồi mở lại trang này.<br /><br />
+      <span lang="en">MindFlow needs a newer browser.</span>
+    </p>
+
+    <main id="list-page" class="page" hidden>
+      <header class="toolbar">
+        <h1 data-text="maps_title"></h1>
+        <button id="language" type="button" class="text-button" data-text="other_language"></button>
+        <button id="list-more" type="button" class="icon-button" data-command="more"></button>
+      </header>
+      <div class="scroller">
+        <section id="install-offer" class="card" hidden>
+          <p id="install-offer-text"></p>
+          <button type="button" class="icon-button" data-command="closeOffer"></button>
+          <button id="install" type="button" class="primary-button"></button>
+        </section>
+        <ul id="maps"></ul>
+        <p id="empty-hint" data-text="empty_hint" hidden></p>
+      </div>
+      <button type="button" class="floating-button" data-command="create"></button>
+    </main>
+
+    <main id="editor-page" class="page" hidden>
+      <header class="toolbar">
+        <button type="button" class="icon-button" data-command="back"></button>
+        <h1 id="map-title"></h1>
+        <button type="button" class="icon-button" data-command="undo"></button>
+        <button type="button" class="icon-button" data-command="redo"></button>
+        <button type="button" class="icon-button if-wide" data-command="arrange"></button>
+        <button type="button" class="icon-button" data-command="fit"></button>
+        <button type="button" class="icon-button if-room" data-command="export"></button>
+        <button id="editor-more" type="button" class="icon-button" data-command="more"></button>
+      </header>
+      <div class="map-area">
+        <canvas id="map" role="application" tabindex="0"></canvas>
+        <div class="zoom">
+          <button type="button" class="icon-button" data-command="zoomOut"></button>
+          <button id="zoom-reset" type="button"></button>
+          <button type="button" class="icon-button" data-command="zoomIn"></button>
+        </div>
+      </div>
+      <!-- Has screen readers read out which topic is selected. -->
+      <p id="selection" class="only-heard" aria-live="polite"></p>
+      <div class="topic-buttons">
+        <button type="button" class="icon-button" data-command="addChild"></button>
+        <button type="button" class="icon-button" data-command="addSibling"></button>
+        <button type="button" class="icon-button" data-command="edit"></button>
+        <button type="button" class="icon-button" data-command="color"></button>
+        <button type="button" class="icon-button" data-command="link"></button>
+        <button type="button" class="icon-button" data-command="collapse"></button>
+        <button type="button" class="icon-button" data-command="delete"></button>
+      </div>
+    </main>
+
+    <div id="message" role="status">
+      <span id="message-text"></span>
+      <button id="message-action" type="button" class="text-button"></button>
+    </div>
+    <input id="file-picker" type="file" multiple hidden />
+  </body>
+</html>

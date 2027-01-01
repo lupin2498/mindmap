@@ -1,0 +1,98 @@
+<UserControl x:Class="MindFlow.Views.MapListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:MindFlow.Controls"
+             xmlns:v="clr-namespace:MindFlow.Views"
+             Focusable="True"
+             FocusVisualStyle="{x:Null}">
+    <UserControl.Resources>
+        <ContextMenu x:Key="CardMenu">
+            <MenuItem Click="OnRenameClick"
+                      Header="{DynamicResource T.rename}"
+                      Icon="{StaticResource Icon.Edit}"
+                      InputGestureText="F2"/>
+            <MenuItem Click="OnDeleteClick"
+                      Header="{DynamicResource T.delete}"
+                      Icon="{StaticResource Icon.Delete}"
+                      InputGestureText="Delete"/>
+        </ContextMenu>
+    </UserControl.Resources>
+    <DockPanel>
+        <Border Height="56"
+                Padding="20,0,12,0"
+                Background="{StaticResource PrimaryBrush}"
+                DockPanel.Dock="Top">
+            <DockPanel>
+                <Button Click="OnLanguageClick"
+                        Content="{DynamicResource T.other_language}"
+                        DockPanel.Dock="Right"
+                        Focusable="False"
+                        Foreground="White"
+                        Style="{StaticResource TextButton}"/>
+                <TextBlock Style="{StaticResource ToolbarTitle}" Text="{DynamicResource T.maps_title}"/>
+            </DockPanel>
+        </Border>
+        <Grid>
+            <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="Cards"
+                              Margin="14,10,14,92"
+                              VerticalAlignment="Top"
+                              Focusable="False"
+                              KeyboardNavigation.TabNavigation="Once">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=v:MapListView}}"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type v:MapCard}">
+                            <Button Margin="6"
+                                    AutomationProperties.HelpText="{Binding Subtitle}"
+                                    AutomationProperties.Name="{Binding Title}"
+                                    Click="OnCardClick"
+                                    ContextMenu="{StaticResource CardMenu}"
+                                    Style="{StaticResource CardButton}">
+                                <DockPanel>
+                                    <c:IconButton Margin="8,-4,-8,-4"
+                                                  Caption="{DynamicResource T.more_options}"
+                                                  Click="OnMoreClick"
+                                                  DockPanel.Dock="Right"
+                                                  Icon="{StaticResource Icon.More}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Text="{Binding Title}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Margin="0,3,0,0"
+                                                   FontSize="12.5"
+                                                   Foreground="{DynamicResource SubtleTextBrush}"
+                                                   Text="{Binding Subtitle}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Name="EmptyHint"
+                       Margin="24"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontSize="16"
+                       Foreground="{DynamicResource SubtleTextBrush}"
+                       LineHeight="26"
+                       Text="{DynamicResource T.empty_hint}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"/>
+            <c:IconButton Margin="20"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Bottom"
+                          Caption="{DynamicResource T.new_map}"
+                          Click="OnCreateClick"
+                          Icon="{StaticResource Icon.Add}"
+                          Shortcut="Ctrl+N"
+                          Style="{StaticResource FloatingButton}"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

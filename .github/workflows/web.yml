@@ -1,0 +1,82 @@
+name: Web
+
+on:
+  push:
+    paths: [web/**, .github/workflows/web.yml]
+  pull_request:
+    paths: [web/**, .github/workflows/web.yml]
+  # Puts the site online by hand, such as right after GitHub Pages has been turned on.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            install: chromium
+            projects: --project=chrome --project=android
+          - os: ubuntu-24.04
+            install: firefox
+            projects: --project=firefox
+          - os: ubuntu-24.04
+            install: webkit
+            projects: --project=safari --project=iphone
+          # Comes with Edge.
+          - os: windows-2025
+            projects: --project=edge
+    name: ${{ matrix.install || 'edge' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:unit
+      - run: npm run build
+      - if: matrix.install
+        run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: npx playwright test ${{ matrix.projects }}
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: failures-${{ matrix.install || 'edge' }}
+          path: web/test-results
+
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: node web/tools/build.js
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Never two at once, and never one cut short.
+    concurrency:
+      group: pages
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

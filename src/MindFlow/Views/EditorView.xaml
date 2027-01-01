@@ -1,0 +1,125 @@
+<UserControl x:Class="MindFlow.Views.EditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:MindFlow.Controls"
+             xmlns:e="clr-namespace:MindFlow.Editor">
+    <DockPanel>
+        <Border Height="56"
+                Padding="8,0"
+                Background="{StaticResource PrimaryBrush}"
+                DockPanel.Dock="Top">
+            <DockPanel>
+                <c:IconButton Caption="{DynamicResource T.back}"
+                              Click="OnBackClick"
+                              DockPanel.Dock="Left"
+                              Icon="{StaticResource Icon.Back}"
+                              Shortcut="Alt+←"
+                              Style="{StaticResource ToolbarButton}"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <c:IconButton x:Name="UndoButton"
+                                  Caption="{DynamicResource T.undo}"
+                                  Click="OnUndoClick"
+                                  Icon="{StaticResource Icon.Undo}"
+                                  Shortcut="Ctrl+Z"
+                                  Style="{StaticResource ToolbarButton}"/>
+                    <c:IconButton x:Name="RedoButton"
+                                  Caption="{DynamicResource T.redo}"
+                                  Click="OnRedoClick"
+                                  Icon="{StaticResource Icon.Redo}"
+                                  Shortcut="Ctrl+Y"
+                                  Style="{StaticResource ToolbarButton}"/>
+                    <c:IconButton Caption="{DynamicResource T.auto_arrange}"
+                                  Click="OnArrangeClick"
+                                  Icon="{StaticResource Icon.Arrange}"
+                                  Style="{StaticResource ToolbarButton}"/>
+                    <c:IconButton Caption="{DynamicResource T.fit_screen}"
+                                  Click="OnFitClick"
+                                  Icon="{StaticResource Icon.Fit}"
+                                  Shortcut="Ctrl+0"
+                                  Style="{StaticResource ToolbarButton}"/>
+                    <c:IconButton Caption="{DynamicResource T.export_png}"
+                                  Click="OnExportClick"
+                                  Icon="{StaticResource Icon.Export}"
+                                  Shortcut="Ctrl+E"
+                                  Style="{StaticResource ToolbarButton}"/>
+                </StackPanel>
+                <TextBlock x:Name="MapTitle" Margin="10,0" Style="{StaticResource ToolbarTitle}"/>
+            </DockPanel>
+        </Border>
+
+        <Border Padding="0,4"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource OutlineBrush}"
+                BorderThickness="0,1,0,0"
+                DockPanel.Dock="Bottom">
+            <StackPanel x:Name="TopicButtons" HorizontalAlignment="Center" Orientation="Horizontal">
+                <c:IconButton Caption="{DynamicResource T.add_child}"
+                              Click="OnAddChildClick"
+                              Icon="{StaticResource Icon.AddChild}"
+                              Shortcut="Tab"/>
+                <c:IconButton x:Name="AddSiblingButton"
+                              Caption="{DynamicResource T.add_sibling}"
+                              Click="OnAddSiblingClick"
+                              Icon="{StaticResource Icon.AddSibling}"
+                              Shortcut="Enter"/>
+                <c:IconButton x:Name="EditButton"
+                              Caption="{DynamicResource T.edit}"
+                              Click="OnEditClick"
+                              Icon="{StaticResource Icon.Edit}"
+                              Shortcut="F2"/>
+                <c:IconButton x:Name="ColorButton"
+                              Caption="{DynamicResource T.pick_color}"
+                              Click="OnColorClick"
+                              Icon="{StaticResource Icon.Palette}"/>
+                <c:IconButton x:Name="LinkButton"
+                              Caption="{DynamicResource T.add_link}"
+                              Click="OnLinkClick"
+                              Icon="{StaticResource Icon.Link}"
+                              Shortcut="Ctrl+L"/>
+                <c:IconButton x:Name="CollapseButton"
+                              Caption="{DynamicResource T.collapse_toggle}"
+                              Click="OnCollapseClick"
+                              Icon="{StaticResource Icon.Collapse}"
+                              Shortcut="Space"/>
+                <c:IconButton x:Name="DeleteButton"
+                              Caption="{DynamicResource T.delete}"
+                              Click="OnDeleteClick"
+                              Icon="{StaticResource Icon.Delete}"
+                              Shortcut="Delete"/>
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <e:MindMapCanvas x:Name="Map" ContextMenuOpening="OnContextMenuOpening">
+                <e:MindMapCanvas.ContextMenu>
+                    <ContextMenu/>
+                </e:MindMapCanvas.ContextMenu>
+            </e:MindMapCanvas>
+            <Border Margin="16"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource OutlineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                <StackPanel Orientation="Horizontal">
+                    <c:IconButton Caption="{DynamicResource T.zoom_out}"
+                                  Click="OnZoomOutClick"
+                                  Icon="{StaticResource Icon.Remove}"
+                                  Shortcut="Ctrl+-"/>
+                    <Button x:Name="ZoomButton"
+                            MinWidth="56"
+                            Click="OnZoomResetClick"
+                            Focusable="False"
+                            Foreground="{DynamicResource TextBrush}"
+                            Style="{StaticResource ButtonBase}"
+                            ToolTip="{DynamicResource T.zoom_reset}"/>
+                    <c:IconButton Caption="{DynamicResource T.zoom_in}"
+                                  Click="OnZoomInClick"
+                                  Icon="{StaticResource Icon.Add}"
+                                  Shortcut="Ctrl++"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

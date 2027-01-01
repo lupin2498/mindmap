@@ -1,0 +1,48 @@
+<Window x:Class="MindFlow.Views.DialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        AllowsTransparency="True"
+        Background="Transparent"
+        FontFamily="Segoe UI"
+        FontSize="14"
+        Foreground="{DynamicResource TextBrush}"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None">
+    <Grid Margin="28">
+        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="20">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" Direction="270" Opacity="0.35" ShadowDepth="6"/>
+            </Border.Effect>
+        </Border>
+        <StackPanel Width="400" Margin="24,22,24,18">
+            <TextBlock x:Name="Heading"
+                       Margin="0,0,0,14"
+                       FontSize="19"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"/>
+            <ContentControl x:Name="Body" Focusable="False"/>
+            <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                <Button x:Name="ExtraButton"
+                        DockPanel.Dock="Left"
+                        Style="{StaticResource TextButton}"
+                        Visibility="Collapsed"/>
+                <Button x:Name="OkButton"
+                        Click="OnOkClick"
+                        DockPanel.Dock="Right"
+                        IsDefault="True"
+                        Style="{StaticResource PrimaryButton}"
+                        TabIndex="2"/>
+                <Button Margin="0,0,8,0"
+                        Content="{DynamicResource T.cancel}"
+                        DockPanel.Dock="Right"
+                        IsCancel="True"
+                        Style="{StaticResource TextButton}"
+                        TabIndex="1"/>
+            </DockPanel>
+        </StackPanel>
+    </Grid>
+</Window>

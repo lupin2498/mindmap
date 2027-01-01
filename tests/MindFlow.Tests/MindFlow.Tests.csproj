@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- On Windows the tests run on the same .NET Framework as the app. Elsewhere that is not available. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(OS)' == 'Windows_NT'">net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Everything in the app that does not need WPF is compiled into the tests directly. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\MindFlow\Model\*.cs" LinkBase="App\Model" />
+    <Compile Include="..\..\src\MindFlow\Data\*.cs" LinkBase="App\Data" />
+    <Compile Include="..\..\src\MindFlow\Localization\*.cs" LinkBase="App\Localization" />
+    <Compile Include="..\..\src\MindFlow\Editor\*.cs" LinkBase="App\Editor"
+             Exclude="..\..\src\MindFlow\Editor\MapRenderer.cs;..\..\src\MindFlow\Editor\MindMapCanvas.cs" />
+    <Content Include="..\..\src\MindFlow\**\*.xaml" LinkBase="Xaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GitHubActionsTestLogger" Version="2.4.1" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
