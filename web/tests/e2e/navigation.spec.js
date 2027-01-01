@@ -129,20 +129,47 @@ test('stays at the map that the user went back to', async ({ app, page }) => {
   await expect(page).toHaveTitle('Sample - MindFlow');
 });
 
-test('opens a map with the name that it was given just before', async ({ app, page }) => {
-  await app.openList(sampleMap());
-  const release = await app.holdStore();
-  await page.getByRole('listitem').getByRole('button').click();
-  await app.menuItem('Đổi tên').click();
-  await app.answer('Renamed');
-  await page.getByRole('link').click();
-  await release();
-  await expect(page).toHaveTitle('Renamed - MindFlow');
+for (const isFirst of [true, false]) {
+  const when = isFirst ? 'just before' : 'while it was still loading';
+  test(`opens a map with the name that it was given ${when}`, async ({ app, page }) => {
+    await app.openList(sampleMap());
+    const release = await app.holdStore();
+    if (!isFirst) await page.getByRole('link').click();
+    await page.getByRole('listitem').getByRole('button').click();
+    await app.menuItem('Đổi tên').click();
+    await app.answer('Renamed');
+    if (isFirst) await page.getByRole('link').click();
+    await release();
+    await expect(page).toHaveTitle('Renamed - MindFlow');
 
+    await app.click('c');
+    await page.keyboard.press('Space');
+    await app.expectTopic('c', { collapsed: true });
+    expect((await app.stored('sample-id')).title).toBe('Renamed');
+  });
+}
+
+test('opens what another window saved while the user was asked about the last map', async ({ app, page }) => {
+  await app.open(sampleMap());
+  const next = { ...sampleMap(), id: 'next', title: 'Before' };
+  await app.put(next);
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function (/** @type {{ id: string }} */ map) {
+      if (map.id === 'sample-id') throw new Error('Hết chỗ');
+      return put.call(this, map);
+    };
+  });
   await app.click('c');
   await page.keyboard.press('Space');
-  await app.expectTopic('c', { collapsed: true });
-  expect((await app.stored('sample-id')).title).toBe('Renamed');
+  await expect(app.message).toContainText('Hết chỗ');
+  await page.evaluate(() => (location.hash = '#/map/next'));
+  await expect(app.button('Vẫn đóng')).toBeVisible();
+
+  await app.put({ ...next, title: 'After', updatedAt: 12 });
+  await app.button('Vẫn đóng').click();
+  await expect(page).toHaveTitle('After - MindFlow');
+  app.errors.length = 0;
 });
 
 test('says why a map cannot be opened', async ({ app, page }) => {

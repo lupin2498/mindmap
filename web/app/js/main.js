@@ -65,6 +65,8 @@ async function route() {
     if (!listPage.hidden) history.replaceState({ isAfterList: true }, '');
     showPage(editorPage);
     editor.open(map);
+    // It can have changed since it was read, such as while the user was asked about the last one.
+    await editor.refresh();
   } else {
     if (id !== null) history.replaceState(null, '', addressOf(null));
     editor.close();
