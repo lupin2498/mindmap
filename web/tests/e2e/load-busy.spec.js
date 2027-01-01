@@ -4,6 +4,10 @@ import { expect, test } from './app.js';
 
 /** @import { Page } from '@playwright/test' */
 /** @import { MindMap } from '../../app/js/model.js' */
+/** @import { App } from './app.js' */
+
+const loaded = fileOf(sampleMap({ a: { text: 'Từ file' } }));
+const other = fileOf({ ...sampleMap(), id: 'other' });
 
 test.describe('while files take long to read', () => {
   test('what the user types does not replace the map that is loaded', async ({ app, page }) => {
@@ -28,9 +32,46 @@ test.describe('while files take long to read', () => {
   });
 });
 
-test.describe('a change that could not be saved does not replace what is loaded later', () => {
-  const loaded = fileOf(sampleMap({ a: { text: 'Từ file' } }));
+test.describe('while the version from a file is being stored', () => {
+  /** @param {App} app @param {{ name: string, text: string }[]} files */
+  async function replaceSlowly(app, ...files) {
+    await app.open(sampleMap());
+    await app.click('c');
+    await app.drop(...files);
+    await expect(app.button('Thay thế')).toBeVisible();
+    const release = await app.holdStore();
+    await app.button('Thay thế').click();
+    await expect(app.page.locator('dialog')).toHaveCount(0);
+    return release;
+  }
 
+  test('a change of the old one does not replace it', async ({ app, page }) => {
+    const release = await replaceSlowly(app, loaded);
+    await page.keyboard.press('Space');
+    await release();
+    await app.expectTopic('a', { text: 'Từ file' });
+    await app.expectTopic('c', { collapsed: false });
+
+    await page.keyboard.press('Control+z');
+    await app.expectTopic('a', { text: 'a' });
+    await app.expectTopic('c', { collapsed: true });
+  });
+
+  for (const [count, files] of Object.entries({ 'one file': [loaded], 'several files': [loaded, other] })) {
+    test(`what the user types goes into it, with ${count}`, async ({ app, page }) => {
+      const release = await replaceSlowly(app, ...files);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await release();
+      await app.expectTopic('a', { text: 'Từ file' });
+      await app.answer('Mới');
+      await app.expectChildren('c', ['c1', 'Mới']);
+      await app.expectTopic('a', { text: 'Từ file' });
+    });
+  }
+});
+
+test.describe('a change that could not be saved does not replace what is loaded later', () => {
   test.beforeEach(async ({ app, page }) => {
     await app.open(sampleMap());
     await page.evaluate(() => {
@@ -61,7 +102,7 @@ test.describe('a change that could not be saved does not replace what is loaded 
   });
 
   test('from several files', async ({ app, page }) => {
-    await app.drop(loaded, fileOf({ ...sampleMap(), id: 'other' }));
+    await app.drop(loaded, other);
     await app.button('Thay thế').click();
     await expect(page).toHaveTitle('MindFlow');
     await app.expectTopic('a', { text: 'Từ file' });

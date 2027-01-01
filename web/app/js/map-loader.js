@@ -18,6 +18,7 @@ import {
   showMessage,
 } from './ui.js';
 
+/** @import { EditorPage } from './editor-page.js' */
 /** @import { MindMap } from './model.js' */
 /** @import { MapStore } from './store.js' */
 
@@ -30,18 +31,18 @@ const RESULT_TIME = 8000;
 
 export class MapLoader {
   #store;
-  #saveChanges;
+  #editor;
   #show;
   #last = Promise.resolve();
 
   /**
    * @param {MapStore} store
-   * @param {() => Promise<boolean>} saveChanges Saves what is left to save in the open map. Says so if that fails.
+   * @param {EditorPage} editor
    * @param {(id: string | null) => Promise<void>} show Goes to the map, or to the list for null.
    */
-  constructor(store, saveChanges, show) {
+  constructor(store, editor, show) {
     this.#store = store;
-    this.#saveChanges = saveChanges;
+    this.#editor = editor;
     this.#show = show;
 
     // Files can be dropped anywhere, and texts into text boxes. Browsers would leave the app for anything else.
@@ -109,7 +110,7 @@ export class MapLoader {
     }
     // Or what the user is typing by now, or could not save before, would later replace the same map from a file.
     await dialogClosed();
-    if (!(await this.#saveChanges())) return;
+    if (!(await this.#editor.saveChanges())) return;
 
     /** @type {MindMap[]} */
     const added = [];
@@ -133,6 +134,8 @@ export class MapLoader {
     }
 
     await this.#store.put(...added);
+    // At once, or the next change of the open map would bring its old version back.
+    for (const map of added) this.#editor.takeOver(map);
     await dialogClosed(); // or what the user is typing by now would be lost.
     await this.#show(onlyId);
     if (onlyId) return;

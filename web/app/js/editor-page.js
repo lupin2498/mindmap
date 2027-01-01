@@ -185,9 +185,21 @@ export class EditorPage {
     if (stored.updatedAt === this.#savedAt && isSameContent(stored, map)) return;
     // Something has changed here meanwhile, maybe to a version that is older than the one just read.
     if (editor.map !== map || this.hasUnsavedChanges) return this.refresh();
-    this.#savedAt = stored.updatedAt;
-    editor.takeOver(stored);
+    this.takeOver(stored);
+  }
+
+  /**
+   * Goes on with the version that has just been stored in place of the open map.
+   * @param {MindMap} map Ignored unless it is the open one.
+   */
+  takeOver(map) {
+    if (map.id !== this.mapId) return;
+    // A change of the old version meanwhile is on its way to the store, where it would replace the new one.
+    const isReplaced = this.hasUnsavedChanges;
+    this.#savedAt = map.updatedAt;
+    this.#open.takeOver(map);
     this.#show();
+    if (isReplaced) this.#save();
   }
 
   get #open() {
