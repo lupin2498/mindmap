@@ -1,3 +1,4 @@
+import { findTopic } from '../../app/js/model.js';
 import { sampleMap } from '../unit/maps.js';
 import { expect, test } from './app.js';
 
@@ -122,4 +123,21 @@ test('says why a map cannot be opened', async ({ app, page }) => {
   await page.getByRole('link').click();
   await expect(app.message).toHaveText('Không mở được sơ đồ: Ổ đĩa hỏng');
   await expect(page.getByRole('link')).toBeVisible();
+});
+
+test('shows a new name from another window without a step to undo', async ({ app, page }) => {
+  await app.open(sampleMap());
+  await app.click('c');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Control+z');
+  await expect(app.button('Làm lại')).toBeEnabled();
+  await expect.poll(() => app.asksBeforeClosing()).toBe(false);
+
+  await app.put({ ...(await app.stored('sample-id')), title: 'Tên mới', updatedAt: Date.now() + 1000 });
+  await expect(page.locator('#map-title')).toHaveText('Tên mới');
+  await expect(app.button('Hoàn tác')).toBeDisabled();
+  await expect(app.button('Làm lại')).toBeEnabled();
+  await page.keyboard.press('Control+y');
+  await expect.poll(async () => findTopic((await app.stored('sample-id')).root, 'c')?.collapsed).toBe(true);
+  expect((await app.stored('sample-id')).title).toBe('Tên mới');
 });

@@ -186,3 +186,21 @@ test('what another window saved can be undone', () => {
   assert.equal(topic('a').text, 'mine');
   assert.equal(editor.map.title, 'Their title');
 });
+
+test('a new name from another window leaves the undo steps alone', () => {
+  editor.setText('a', 'mine');
+  editor.undo();
+  editor.takeOver({ ...sampleMap(), title: 'Their title', updatedAt: 9 });
+  assert.equal(editor.map.title, 'Their title');
+  assert.equal(editor.canUndo, false);
+
+  editor.redo();
+  assert.equal(topic('a').text, 'mine');
+  assert.equal(editor.map.title, 'Their title');
+});
+
+test('adds a child to the central topic when another window has deleted the parent', () => {
+  editor.addChild('gone', 'new');
+
+  assert.deepEqual(childrenOf('root'), ['a', 'b', 'c', 'new']);
+});
