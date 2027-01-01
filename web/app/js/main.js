@@ -5,7 +5,7 @@ import { ListPage } from './list-page.js';
 import { MapLoader } from './map-loader.js';
 import { getSetting, setSetting } from './settings.js';
 import { MapStore } from './store.js';
-import { byId, dialogClosed, errorText, fillTexts, hideMessage, showMessage } from './ui.js';
+import { byId, errorText, fillTexts, hideMessage, showMessage } from './ui.js';
 
 /** @import { Language } from './i18n.js' */
 /** @import { MindMap } from './model.js' */
@@ -35,7 +35,6 @@ const addressedId = () => /^#\/map\/([\w-]+)$/.exec(location.hash)?.[1] ?? null;
  * @param {string | null} id
  */
 async function goTo(id) {
-  await dialogClosed(); // or its answer would end up in another map.
   if (id !== addressedId()) history.pushState(null, '', addressOf(id));
   await route();
 }

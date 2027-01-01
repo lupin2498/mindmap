@@ -314,16 +314,21 @@ test.describe('opened with the installed app', () => {
     }
   });
 
-  test('waits until the user has finished typing', async ({ app, page }) => {
-    await app.open(A);
-    await page.keyboard.press('Tab');
-    await launch(page, fileOf('b.json', B));
-    await page.keyboard.type('Ý mới');
-    await expect(page).toHaveTitle('Sơ đồ A - MindFlow');
-    await app.answer('Ý mới');
-    await expect(page).toHaveTitle('Sơ đồ B - MindFlow');
-    expect((await app.stored('a')).root.children.at(-1)?.text).toBe('Ý mới');
-  });
+  for (const when of ['before', 'while']) {
+    test(`lets the user finish what was begun ${when} the file is read`, async ({ app, page }) => {
+      await app.open(A);
+      const release = await app.holdStore();
+      if (when === 'before') await page.keyboard.press('Tab');
+      await launch(page, fileOf('b.json', B));
+      if (when === 'while') await page.keyboard.press('Tab');
+      await release();
+      await page.waitForTimeout(300);
+      await expect(page).toHaveTitle('Sơ đồ A - MindFlow');
+      await app.answer('Ý mới');
+      await expect(page).toHaveTitle('Sơ đồ B - MindFlow');
+      expect((await app.stored('a')).root.children.at(-1)?.text).toBe('Ý mới');
+    });
+  }
 });
 
 test.describe('on Windows', () => {

@@ -127,6 +127,7 @@ export class MapLoader {
     }
 
     await this.#store.put(...added);
+    await dialogClosed(); // or what the user is typing by now would be lost.
     await this.#show(onlyId);
     if (onlyId) return;
     const results = [
