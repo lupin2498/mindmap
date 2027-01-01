@@ -8,12 +8,13 @@ permissions:
   contents: read
 
 jobs:
-  dialog:
+  open:
     strategy:
       fail-fast: false
       matrix:
         channel: [msedge, chrome]
-    name: ${{ matrix.channel }}
+        mode: [headless, window]
+    name: ${{ matrix.channel }}-${{ matrix.mode }}
     runs-on: windows-2025
     timeout-minutes: 10
     defaults:
@@ -28,4 +29,4 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: node ../.github/try/dialog.mjs ${{ matrix.channel }}
+      - run: node ../.github/try/open.mjs ${{ matrix.channel }} ${{ matrix.mode }}
