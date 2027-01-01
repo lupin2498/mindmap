@@ -115,6 +115,37 @@ test('brings a map back with the next change after another window deleted it', a
   await app.expectTopic('c', { collapsed: true });
 });
 
+test('a stored map that cannot be read does not hide the others', async ({ app, page }) => {
+  await app.openList(sampleMap());
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const opening = indexedDB.open('mindflow');
+        opening.onerror = reject;
+        opening.onsuccess = () => {
+          const transaction = opening.result.transaction('maps', 'readwrite');
+          const maps = transaction.objectStore('maps');
+          maps.put({ id: 'no-root', title: 'Broken', updatedAt: 5, root: null, links: [] });
+          maps.put({ id: 'no-title' });
+          transaction.onerror = reject;
+          transaction.oncomplete = () => {
+            opening.result.close();
+            resolve(null);
+          };
+        };
+      }),
+  );
+  await page.reload();
+  await expect(page.locator('li.card a')).toHaveText([/^Sample/]);
+
+  await page.goto('./#/map/no-root');
+  await expect(app.message).toHaveText('Không tìm thấy sơ đồ');
+  await page.locator('li.card a').click();
+  await app.click('c');
+  await page.keyboard.press('Space');
+  await app.expectTopic('c', { collapsed: true });
+});
+
 test('shows the newest version when another window saves twice in a row', async ({ app, page }) => {
   await app.open(sampleMap());
   // On a busy device the app gets to see a stored map late, after it has heard of the next version.
