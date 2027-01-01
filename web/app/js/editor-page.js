@@ -169,9 +169,10 @@ export class EditorPage {
 
   /** Takes over what another window has changed in this map. */
   async refresh() {
+    await this.#saving; // That may be older than what the other window saved.
     const editor = this.#editor;
     const map = editor?.map;
-    if (!editor || !map || this.hasUnsavedChanges) return;
+    if (!editor || !map || this.#isDirty) return;
     const stored = await this.#store.load(map.id).catch(console.warn);
     // Deleted elsewhere: the next change here brings it back.
     if (!stored || stored.updatedAt === this.#savedAt) return;
