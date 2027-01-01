@@ -41,6 +41,20 @@ test('adds and edits topics with the keyboard alone', async ({ app, page }) => {
   await app.expectChildren('a', ['a1', 'a2', 'con', 'khác', 'Chủ đề mới']);
 });
 
+test('does not delete a topic because UniKey puts signs on letters', async ({ app, page }) => {
+  await app.open(sampleMap());
+  await app.click('b');
+  // This is how it makes "ươ" of "uow", except that the last two would have their signs.
+  for (const key of ['u', 'o', 'Backspace', 'Backspace', 'u', 'o']) await page.keyboard.press(key);
+  expect((await app.state()).topicId).toBe('b');
+
+  // Once all letters have been taken back, the next one is for the topic.
+  for (const key of ['Backspace', 'Shift+O', 'Backspace', 'Backspace']) await page.keyboard.press(key);
+  expect((await app.state()).topicId).toBe('b');
+  await page.keyboard.press('Backspace');
+  await app.expectChildren('root', ['a', 'c']);
+});
+
 test('folds, deletes and colours a branch', async ({ app, page }) => {
   await app.open(sampleMap());
   await app.click('a');
