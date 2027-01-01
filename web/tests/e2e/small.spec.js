@@ -7,22 +7,22 @@ import { agedMap, expect, test } from './app.js';
 
 /** @param {Page} page */
 const isInWindow = (page) =>
-  page.locator('dialog').evaluate((dialog) => {
+  page.locator('dialog[open]').evaluate((dialog) => {
     const { left, top, right, bottom } = dialog.getBoundingClientRect();
     return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
   });
 
 /** Scrolls to each button and looks whether it could be clicked. @param {Page} page */
 async function expectAllInReach(page) {
-  await expect(page.locator('dialog')).toHaveCount(1);
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
   expect(await isInWindow(page)).toBe(true);
-  const buttons = await page.locator('dialog button').all();
+  const buttons = await page.locator('dialog[open] button').all();
   expect(buttons.length).toBeGreaterThan(0);
   for (const button of buttons) await button.click({ trial: true });
 }
 
 test('a menu stays in the window when a phone is turned', async ({ app, page }) => {
-  const width = () => page.locator('dialog').evaluate((menu) => menu.getBoundingClientRect().width);
+  const width = () => page.locator('dialog[open]').evaluate((menu) => menu.getBoundingClientRect().width);
   await page.setViewportSize({ width: 839, height: 412 });
   await app.open(sampleMap());
   await page.mouse.click(830, 300, { button: 'right' });
@@ -74,7 +74,7 @@ test.describe('in a very small window', () => {
     }
     for (const button of await page.locator('#list-page button:visible:enabled').all()) {
       await button.click();
-      if ((await page.locator('dialog').count()) > 0) {
+      if ((await page.locator('dialog[open]').count()) > 0) {
         await expectAllInReach(page);
         await page.keyboard.press('Escape');
       }
