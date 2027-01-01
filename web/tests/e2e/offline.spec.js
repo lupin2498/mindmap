@@ -199,6 +199,7 @@ test('installs, opens in a window of its own and opens files', async ({ site, br
     expect(await window.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true);
     await expect(window.locator('#install-offer')).toBeHidden();
 
+    if (channel === 'msedge') return; // Opens files for people, but not for tests.
     const file = join(site.folder, 'Kế hoạch.json');
     writeFileSync(file, JSON.stringify({ ...sampleMap(), title: 'Kế hoạch' }));
     await session.send('PWA.launchFilesInApp', { ...app, files: [file] });

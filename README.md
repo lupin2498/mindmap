@@ -33,8 +33,8 @@ chế độ sáng hoặc tối của máy.
 | Xuất ảnh PNG | Ctrl+E | Nút ở thanh trên |
 | Về danh sách | Alt+← | Nút mũi tên ở góc trái |
 
-Trong danh sách: Ctrl+N tạo sơ đồ (trên web chỉ có khi đã cài ứng dụng), F2 đổi tên, Delete xóa, Ctrl+O nạp sơ đồ từ máy
-(chỉ trên web). Nhấp chuột phải ở đâu cũng có menu. Trên máy Mac, dùng ⌘ thay cho Ctrl.
+Trong danh sách: Ctrl+N tạo sơ đồ (trên web chỉ có khi đã cài ứng dụng), F2 đổi tên, Delete xóa. Nhấp chuột phải ở đâu
+cũng có menu. Bản web còn có Ctrl+O để nạp sơ đồ từ máy. Trên máy Mac, dùng ⌘ thay cho Ctrl.
 
 Trên màn hình cảm ứng: chạm để chọn, chạm hai lần để sửa, chụm hai ngón để phóng to hoặc thu nhỏ. Riêng bản web, kéo một
 ngón luôn là di chuyển sơ đồ; muốn dời chủ đề thì giữ một lúc rồi kéo, còn giữ rồi thả ra là mở menu.
@@ -65,7 +65,9 @@ Edge trên máy tính). Nạp được file lưu từ bản web, file sao lưu v
 trong file thì app hỏi muốn giữ cả hai hay thay thế.
 
 - **Sang máy khác:** gửi file sao lưu sang máy đó, rồi nạp file ấy.
-- **Từ bản Windows sang web:** bấm **Nạp sơ đồ từ máy**, **Chọn thư mục**, rồi dán `%APPDATA%\MindFlow\maps`.
+- **Từ bản Windows sang web:** bấm **Nạp sơ đồ từ máy**, **Chọn thư mục**, dán `%APPDATA%\MindFlow\maps`, bấm Enter hai
+  lần rồi đồng ý tải lên. Cửa sổ chọn thư mục không hiện file nên thư mục trông như trống, còn "tải lên" ở đây chỉ là
+  đọc trên máy.
 - **Từ bản Android:** không được, vì bản đó chỉ xuất ảnh PNG, không xuất file sơ đồ.
 - **Từ web sang bản Windows:** bấm ⋮ cạnh sơ đồ, **Lưu thành file**, rồi chép file vào thư mục trên với tên là giá trị
   `id` ở đầu file, ví dụ `74491a38-00f7-48d8-bf6f-34b50d35a9aa.json`.

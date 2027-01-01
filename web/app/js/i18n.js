@@ -98,8 +98,8 @@ const TEXTS = {
     'Chọn file sơ đồ hoặc file sao lưu của MindFlow (.json), hoặc cả thư mục chứa các file đó. Bạn cũng có thể kéo thả chúng vào trang này.',
   ],
   windows_maps_hint: [
-    'MindFlow for Windows keeps its maps in the folder below. Copy its path, press “Choose folder” and paste it there.',
-    'MindFlow cho Windows để sơ đồ trong thư mục dưới đây. Hãy sao chép đường dẫn, bấm “Chọn thư mục” rồi dán vào đó.',
+    'MindFlow for Windows keeps its maps in the folder below. Copy its path, press “Choose folder”, paste it there and press Enter twice. That window shows no files, so the folder looks empty.',
+    'MindFlow cho Windows để sơ đồ trong thư mục dưới đây. Hãy sao chép đường dẫn, bấm “Chọn thư mục”, dán vào đó rồi bấm Enter hai lần. Cửa sổ ấy không hiện file nên thư mục trông như trống.',
   ],
   upload_hint: [
     'If the browser asks whether to upload the files, you can agree: they are only read on this device and sent nowhere.',
