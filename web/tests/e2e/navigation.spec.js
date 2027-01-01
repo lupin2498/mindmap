@@ -29,6 +29,37 @@ test('goes back to the list only, while the last change is still being saved', a
   await expect(page).toHaveURL(/mindmap\/(#\/)?$/);
 });
 
+test('closes a dialog with the page that it belongs to', async ({ app, page }) => {
+  await app.open(sampleMap());
+  await app.click('c');
+  await page.keyboard.press('F2');
+  await expect(page.locator('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#list-page')).toBeVisible();
+  await expect(page.locator('dialog')).toHaveCount(0);
+
+  await page.locator('.card').getByRole('button').click();
+  await app.menuItem('Đổi tên').click();
+  await expect(page.locator('dialog')).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveTitle('Sample - MindFlow');
+  await expect(page.locator('dialog')).toHaveCount(0);
+});
+
+test('opens a new map without asking for one more', async ({ app, page }) => {
+  await app.openList();
+  await page.keyboard.press('Tab');
+  await page.locator('#list-page [data-command="create"]').click();
+  await page.keyboard.type('Kế hoạch');
+  const release = await app.holdStore();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await page.keyboard.press('Enter'); // On the button, which has the focus again.
+  await release();
+  await expect(page).toHaveTitle('Kế hoạch - MindFlow');
+  await expect(page.locator('dialog')).toHaveCount(0);
+});
+
 test('saves what changes in a map that was opened straight after another', async ({ app, page }) => {
   await app.openList(sampleMap(), otherMap());
   await goTo(page, 'sample-id');

@@ -92,6 +92,8 @@ async function load(id) {
 /** @param {HTMLElement} page */
 function showPage(page) {
   hideMessage();
+  // A dialog asks about the page that opened it.
+  for (const dialog of document.querySelectorAll('dialog')) dialog.close();
   listPage.hidden = page !== listPage;
   editorPage.hidden = page !== editorPage;
 }
