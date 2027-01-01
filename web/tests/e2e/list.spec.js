@@ -185,6 +185,40 @@ test('shows what another window does', async ({ app, page, context }) => {
   await expect(page.getByText('Chưa có sơ đồ nào.')).toBeVisible();
 });
 
+test.describe('what comes from elsewhere does not move the user', () => {
+  /** @param {import('@playwright/test').Page} page */
+  const comeBack = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+  test('away from the part of the list in view', async ({ app, page }) => {
+    const maps = Array.from({ length: 40 }, (_, i) => agedMap(`map-${i}`, `Map ${i}`, 60 + i));
+    await app.openList(...maps);
+    await page.getByRole('link', { name: 'Map 0' }).click();
+    await app.button('Quay lại').click();
+    await expect(page.getByRole('link', { name: 'Map 0' })).toBeFocused();
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, 5000);
+    const last = page.getByRole('link', { name: 'Map 39' });
+    await expect(last).toBeInViewport();
+
+    await comeBack(page);
+    await page.waitForTimeout(300);
+    await expect(last).toBeInViewport();
+
+    await app.put(agedMap('new', 'New', 0));
+    await expect(page.getByRole('link')).toHaveCount(41);
+    await expect(last).toBeInViewport();
+  });
+
+  test('away from the button that has the focus', async ({ app, page }) => {
+    await app.openList(A, B);
+    const button = page.getByRole('listitem').last().getByRole('button');
+    await button.focus();
+    await comeBack(page);
+    await page.waitForTimeout(300);
+    await expect(button).toBeFocused();
+  });
+});
+
 test('texts in maps are never taken for HTML', async ({ app, page }) => {
   const nasty = '<img src=x onerror="document.title=1"><b>x</b>';
   await app.openList({ ...A, title: nasty });

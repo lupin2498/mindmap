@@ -71,9 +71,9 @@ export class ListPage {
 
   /**
    * Shows what is stored now.
-   * @param {string | null} [focusId] The map to put the keyboard focus on; otherwise it stays where it is.
+   * @param {string | null} [focusId] The map to go to; otherwise the list stays where the user has left it.
    */
-  async reload(focusId = this.#focusedCard?.id) {
+  async reload(focusId) {
     /** @type {MindMap[]} */
     let maps;
     try {
@@ -85,11 +85,18 @@ export class ListPage {
 
     const cards = maps.map((map) => ({ id: map.id, title: map.title, subtitle: mapDetails(map) }));
     if (JSON.stringify(cards) !== JSON.stringify(this.#cards)) {
+      const focusedId = this.#focusedCard?.id;
       this.#cards = cards;
       this.#cardList.replaceChildren(...cards.map((card) => this.#cardElement(card)));
       byId('empty-hint', HTMLElement).hidden = cards.length > 0;
+      this.#focus(focusedId, { preventScroll: true });
     }
-    if (focusId) this.#links[cards.findIndex(({ id }) => id === focusId)]?.focus();
+    if (focusId) this.#focus(focusId);
+  }
+
+  /** @param {string | undefined} id @param {FocusOptions} [options] */
+  #focus(id, options) {
+    this.#links[this.#cards?.findIndex((card) => card.id === id) ?? -1]?.focus(options);
   }
 
   get #links() {
