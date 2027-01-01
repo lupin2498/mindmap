@@ -88,6 +88,22 @@ test('nothing is cut off, whichever way the phone is held', async ({ app, page }
   }
 });
 
+test('two taps on “Xóa” in the menu of a map only ask', async ({ app, page }) => {
+  // In a window of this height, the button that deletes comes up where the menu had its item.
+  await page.setViewportSize({ width: 390, height: 420 });
+  await app.openList(agedMap('a', 'Sơ đồ A', 1));
+  await page.getByRole('listitem').getByRole('button').tap();
+  const item = await app.menuItem('Xóa').boundingBox();
+  const [x, y] = item ? [item.x + item.width - 40, item.y + item.height / 2] : [0, 0];
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByText('Hành động này không thể hoàn tác.')).toBeVisible();
+
+  await app.button('Xóa').tap({ trial: true });
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByRole('link')).toHaveCount(0);
+});
+
 test.describe('on an iPhone', () => {
   test.use({ userAgent: devices['iPhone 14'].userAgent });
 

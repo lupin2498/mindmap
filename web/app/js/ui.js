@@ -13,6 +13,8 @@ import { AUTO_COLOR, countTopics } from './model.js';
 
 const MESSAGE_TIME = 3500;
 const ACTION_MESSAGE_TIME = 8000;
+/** Windows takes two clicks within this time as a double click. */
+const DOUBLE_CLICK_TIME = 500;
 const MENU_MARGIN = 8;
 
 /**
@@ -281,6 +283,9 @@ export async function askText({ heading, hint, text, ok, isMultiline = false }) 
 export async function confirmLoss(heading, question, action) {
   const okButton = submitButton('ok', action, 'primary-button danger');
   okButton.autofocus = true;
+  // The second click of a double click on what asks the question can come down on this button.
+  okButton.style.pointerEvents = 'none';
+  setTimeout(() => (okButton.style.pointerEvents = ''), DOUBLE_CLICK_TIME);
   return (
     (await showDialog(heading, [element('p', { textContent: question })], [cancelButton(), okButton])) !==
     null

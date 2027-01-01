@@ -57,6 +57,24 @@ test.describe('a key that stays down does not answer what it opened', () => {
   });
 });
 
+test.describe('the second click of a double click', () => {
+  // In a window of this height, the button that deletes comes up where the menu had its item.
+  test.use({ viewport: { width: 400, height: 340 } });
+
+  test('does not delete the map that the first one asks about', async ({ app, page }) => {
+    await app.openList(agedMap('a', 'Sơ đồ A', 1));
+    await page.getByRole('listitem').getByRole('button').click();
+    const item = await app.menuItem('Xóa').boundingBox();
+    const [x, y] = item ? [item.x + item.width - 40, item.y + item.height / 2] : [0, 0];
+    await page.mouse.dblclick(x, y, { delay: 50 });
+    await expect(page.getByText('Hành động này không thể hoàn tác.')).toBeVisible();
+
+    await app.button('Xóa').click({ trial: true });
+    await page.mouse.click(x, y);
+    await expect(page.getByRole('link')).toHaveCount(0);
+  });
+});
+
 test.describe('Enter that finishes a word of an input method does not finish the topic', () => {
   test('as Chrome tells it', async ({ app, page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chrome and Edge let tests use an input method.');
