@@ -54,12 +54,10 @@ try {
   await send('PWA.install', { ...app, installUrlOrBundleUrl: url });
   await send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' });
   await send('PWA.getOsAppState', app);
-  await send('PWA.launchFilesInApp', { ...app, files: [fileOf('plain.json', 'Plain')] });
-  await send('PWA.launchFilesInApp', { ...app, files: [fileOf('Kế hoạch.json', 'Ke hoach')] });
-  await send('PWA.launch', app);
-  await send('PWA.launchFilesInApp', { ...app, files: [fileOf('open.json', 'Open')] });
-  if (mode !== 'headless') {
-    ps('-File', fileOf('windows.json', 'Windows'));
+  ps();
+  for (const button of ['Allow', 'Close']) ps('-Press', button);
+  for (const name of ['mot.json', 'hai.json']) {
+    ps('-File', fileOf(name, name.slice(0, 3)));
     log(`  pages: ${await titles()}`);
     for (const button of ['Open', 'Allow']) ps('-Press', button);
     await page.waitForTimeout(1500);

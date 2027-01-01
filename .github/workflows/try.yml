@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         channel: [msedge, chrome]
-        mode: [headless, window]
+        mode: [window]
     name: ${{ matrix.channel }}-${{ matrix.mode }}
     runs-on: windows-2025
     timeout-minutes: 10
