@@ -536,7 +536,7 @@ button:disabled::before {
   display: none;
 }
 
-/* Dialogs and menus. */
+/* Dialogs and menus. Their size is not in vh, which on phones counts what the address bar covers. */
 
 dialog {
   border: 0;
@@ -546,8 +546,8 @@ dialog {
 
 .dialog {
   width: 448px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 32px);
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
   padding: 22px 24px 18px;
   border-radius: 20px;
   box-shadow: 0 6px 28px rgb(0 0 0 / 0.35);
@@ -675,8 +675,8 @@ dialog {
 .menu {
   position: fixed;
   min-width: 180px;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
   margin: 0;
   padding: 6px 0;
   border: 1px solid var(--outline);

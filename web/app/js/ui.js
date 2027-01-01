@@ -412,13 +412,20 @@ export async function showMenu(items, at) {
 
   const answer = openModal(menu);
   menu.focus();
-  const { width, height } = menu.getBoundingClientRect();
-  const anchor = at instanceof Element ? at.getBoundingClientRect() : null;
-  const x = anchor ? anchor.right - width : /** @type {Point} */ (at).x;
-  const y = anchor ? anchor.bottom : /** @type {Point} */ (at).y;
-  menu.style.left = `${clamp(x, MENU_MARGIN, innerWidth - width - MENU_MARGIN)}px`;
-  menu.style.top = `${clamp(y, MENU_MARGIN, innerHeight - height - MENU_MARGIN)}px`;
+  const place = () => {
+    menu.style.left = ''; // so that it is as wide as it likes to be
+    const { width, height } = menu.getBoundingClientRect();
+    const anchor = at instanceof Element ? at.getBoundingClientRect() : null;
+    const x = anchor ? anchor.right - width : /** @type {Point} */ (at).x;
+    const y = anchor ? anchor.bottom : /** @type {Point} */ (at).y;
+    menu.style.left = `${clamp(x, MENU_MARGIN, innerWidth - width - MENU_MARGIN)}px`;
+    menu.style.top = `${clamp(y, MENU_MARGIN, innerHeight - height - MENU_MARGIN)}px`;
+  };
+  place();
+  // Or turning a phone could leave the menu outside of the window.
+  addEventListener('resize', place);
 
   const picked = await answer;
+  removeEventListener('resize', place);
   if (picked !== null) items[Number(picked)]?.run();
 }
