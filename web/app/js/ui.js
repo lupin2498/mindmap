@@ -196,10 +196,12 @@ function openModal(dialog) {
   dialog.showModal();
   /** @type {Promise<string | null>} */
   const answer = new Promise((resolve) => {
-    dialog.onclose = () => {
+    // The close event can come a frame later. What the user does until then would overtake the answer.
+    const observer = new MutationObserver(() => {
       dialog.remove();
       resolve(dialog.returnValue || null);
-    };
+    });
+    observer.observe(dialog, { attributeFilter: ['open'] });
   });
   answers.add(answer);
   answer.then(() => answers.delete(answer));

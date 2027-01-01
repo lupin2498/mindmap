@@ -94,3 +94,28 @@ test.describe('Enter that finishes a word of an input method does not finish the
     await app.expectTopic('b', { text: '日本' });
   });
 });
+
+test.describe('an answer counts at once, however fast the user goes on', () => {
+  test('a text stays when the user goes back right after it', async ({ app, page }) => {
+    await app.open(sampleMap());
+    await app.click('b');
+    await page.keyboard.press('Tab');
+    await page.locator('dialog textarea').fill('Vừa nhập');
+    await page.evaluate(async () => {
+      /** @type {HTMLElement} */ (document.querySelector('dialog [type=submit]')).click();
+      await new Promise((resolve) => setTimeout(resolve)); // less than the time until the next frame
+      history.back();
+    });
+    await expect(page.getByRole('link')).toHaveCount(1);
+    await app.expectChildren('b', ['Vừa nhập']);
+  });
+
+  test('the first letters go into the box that a menu opens', async ({ app, page }) => {
+    await app.open(sampleMap());
+    await app.click('b', { button: 'right' });
+    await page.keyboard.press('ArrowDown');
+    await expect(app.menuItem('Thêm chủ đề con')).toBeFocused();
+    await Promise.all(['Enter', 'H', 'o', 'a'].map((key) => page.keyboard.press(key)));
+    await expect(page.locator('dialog textarea')).toHaveValue('Hoa');
+  });
+});
