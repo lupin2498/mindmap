@@ -1,5 +1,6 @@
 import { canShare, deliver, fileName, share } from './files.js';
 import { t } from './i18n.js';
+import { isSameContent } from './json.js';
 import { saveMapFile } from './list-page.js';
 import { MapEditor } from './map-editor.js';
 import { MapView } from './map-view.js';
@@ -167,7 +168,7 @@ export class EditorPage {
     );
   }
 
-  /** Takes over what another window has changed in this map. */
+  /** Takes over what another window has changed in this map. @returns {Promise<void>} */
   async refresh() {
     await this.#saving; // That may be older than what the other window saved.
     const editor = this.#editor;
@@ -175,8 +176,11 @@ export class EditorPage {
     if (!editor || !map || this.#isDirty) return;
     const stored = await this.#store.load(map.id).catch(console.warn);
     // Deleted elsewhere: the next change here brings it back.
-    if (!stored || stored.updatedAt === this.#savedAt) return;
-    if (editor !== this.#editor || editor.map !== map || this.hasUnsavedChanges) return;
+    if (!stored || editor !== this.#editor) return;
+    // Windows can save in the same millisecond.
+    if (stored.updatedAt === this.#savedAt && isSameContent(stored, map)) return;
+    // Something has changed here meanwhile, maybe to a version that is older than the one just read.
+    if (editor.map !== map || this.hasUnsavedChanges) return this.refresh();
     this.#savedAt = stored.updatedAt;
     editor.takeOver(stored);
     this.#show();
