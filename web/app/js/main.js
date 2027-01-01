@@ -50,7 +50,7 @@ async function route() {
     return;
   }
 
-  const map = id === null ? null : await load(id);
+  const map = id === null ? '' : await load(id);
   if (count !== routeCount) return; // The user has gone elsewhere meanwhile.
   // Not before, because the open map can still change while the next one is read.
   const canLeave = openId === null || (await editor.canLeave());
@@ -61,7 +61,7 @@ async function route() {
     return;
   }
 
-  if (map) {
+  if (typeof map === 'object') {
     if (!listPage.hidden) history.replaceState({ isAfterList: true }, '');
     showPage(editorPage);
     editor.open(map);
@@ -71,21 +71,21 @@ async function route() {
     showPage(listPage);
     document.title = t('app_name');
     offerUpdate();
-    if (id !== null) showMessage(t('map_not_found'));
+    if (map) showMessage(map);
     await list.reload(openId);
   }
 }
 
 /**
+ * The map to show, or else the message that says why there is none.
  * @param {string} id
- * @returns {Promise<MindMap | null>}
+ * @returns {Promise<MindMap | string>}
  */
 async function load(id) {
   try {
-    return await store.load(id);
+    return (await store.load(id)) ?? t('map_not_found');
   } catch (error) {
-    showMessage(t('load_failed', errorText(error)));
-    return null;
+    return t('load_failed', errorText(error));
   }
 }
 

@@ -111,3 +111,15 @@ test('stays at the map that the user went back to', async ({ app, page }) => {
   await page.waitForTimeout(300);
   await expect(page).toHaveTitle('Sample - MindFlow');
 });
+
+test('says why a map cannot be opened', async ({ app, page }) => {
+  await app.openList(sampleMap());
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.get = () => {
+      throw new Error('Ổ đĩa hỏng');
+    };
+  });
+  await page.getByRole('link').click();
+  await expect(app.message).toHaveText('Không mở được sơ đồ: Ổ đĩa hỏng');
+  await expect(page.getByRole('link')).toBeVisible();
+});
