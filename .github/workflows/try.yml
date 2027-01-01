@@ -1,0 +1,31 @@
+name: Try
+
+on:
+  push:
+    paths: [.github/try/**, .github/workflows/try.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  dialog:
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [msedge, chrome]
+    name: ${{ matrix.channel }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: node ../.github/try/dialog.mjs ${{ matrix.channel }}
