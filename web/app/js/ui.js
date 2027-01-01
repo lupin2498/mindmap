@@ -1,14 +1,15 @@
 /* Parts of the interface that every page uses: texts and icons of buttons, messages, dialogs and menus. */
 
 import { clamp } from './geometry.js';
-import { getLanguage, t } from './i18n.js';
+import { getLanguage, relativeTime, t } from './i18n.js';
 import { icon } from './icons.js';
 import { BRANCH_COLORS } from './layout.js';
-import { AUTO_COLOR } from './model.js';
+import { AUTO_COLOR, countTopics } from './model.js';
 
 /** @import { Point } from './geometry.js' */
 /** @import { TextKey } from './i18n.js' */
 /** @import { IconName } from './icons.js' */
+/** @import { MindMap } from './model.js' */
 
 const MESSAGE_TIME = 3500;
 const ACTION_MESSAGE_TIME = 8000;
@@ -44,6 +45,9 @@ export function element(tag, properties, ...children) {
 export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** Where MindFlow for Windows keeps its maps. */
+const WINDOWS_FOLDER = String.raw`%APPDATA%\MindFlow\maps`;
 
 /** @param {string} keys Such as "Ctrl+Z". */
 const shortcutText = (keys) => (isMac ? keys.replace('Ctrl+', '⌘') : keys);
@@ -151,6 +155,12 @@ export function hideMessage() {
 /** @param {unknown} error */
 export const errorText = (error) => (error instanceof Error ? error.message || error.name : String(error));
 
+/** What tells versions of a map apart: its size and age. @param {MindMap} map */
+export function mapDetails({ root, updatedAt }) {
+  const [count, age] = [countTopics(root), relativeTime(updatedAt)];
+  return count === 1 ? t('one_topic', age) : t('topics_count', count, age);
+}
+
 /**
  * @param {string} heading
  * @param {Node[]} body
@@ -174,6 +184,9 @@ function showDialog(heading, body, buttons, className = 'dialog') {
   return openModal(dialog);
 }
 
+/** What the open dialogs and menus will answer. @type {Set<Promise<unknown>>} */
+const answers = new Set();
+
 /**
  * @param {HTMLDialogElement} dialog
  * @returns {Promise<string | null>}
@@ -181,12 +194,21 @@ function showDialog(heading, body, buttons, className = 'dialog') {
 function openModal(dialog) {
   document.body.append(dialog);
   dialog.showModal();
-  return new Promise((resolve) => {
+  /** @type {Promise<string | null>} */
+  const answer = new Promise((resolve) => {
     dialog.onclose = () => {
       dialog.remove();
       resolve(dialog.returnValue || null);
     };
   });
+  answers.add(answer);
+  answer.then(() => answers.delete(answer));
+  return answer;
+}
+
+/** Waits until no dialog or menu is open. */
+export async function dialogClosed() {
+  while (answers.size > 0) await Promise.all(answers);
 }
 
 /** @param {string} value @param {string} text @param {string} className */
@@ -260,21 +282,53 @@ export async function confirmLoss(heading, question, action) {
 }
 
 /**
- * @param {string} heading
- * @param {string} question
- * @param {string} first
- * @param {string} second The safe choice.
+ * @param {{ heading: string, question: string, note: string, first: string, second: string }} question
+ * `second` is the safe choice.
  * @returns {Promise<'first' | 'second' | null>}
  */
-export async function choose(heading, question, first, second) {
+export async function choose({ heading, question, note, first, second }) {
   const secondButton = submitButton('second', second, 'primary-button');
   secondButton.autofocus = true;
   const answer = await showDialog(
     heading,
-    [element('p', { textContent: question })],
+    [element('p', { textContent: question }), element('p', { className: 'note', textContent: note })],
     [cancelButton(), submitButton('first', first, 'text-button'), secondButton],
   );
   return /** @type {'first' | 'second' | null} */ (answer);
+}
+
+/** @returns {Promise<'files' | 'folder' | null>} */
+export async function askWhatToLoad() {
+  const body = [element('p', { textContent: t('load_hint') })];
+  if (/^Win/.test(navigator.platform)) {
+    body.push(element('p', { textContent: t('windows_maps_hint') }), copyBox(WINDOWS_FOLDER));
+  }
+  body.push(element('p', { className: 'note', textContent: t('upload_hint') }));
+  const filesButton = submitButton('files', t('choose_files'), 'primary-button');
+  filesButton.autofocus = true;
+  const answer = await showDialog(t('load_maps'), body, [
+    cancelButton(),
+    submitButton('folder', t('choose_folder'), 'text-button'),
+    filesButton,
+  ]);
+  return /** @type {'files' | 'folder' | null} */ (answer);
+}
+
+/** A text with a button that copies it. @param {string} text */
+function copyBox(text) {
+  const box = element('input', { value: text, readOnly: true });
+  box.setAttribute('aria-label', text);
+  const button = element('button', { type: 'button', className: 'text-button', textContent: t('copy') });
+  button.onclick = async () => {
+    box.select();
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = t('copied');
+    } catch (error) {
+      console.warn('Only Ctrl+C can copy it here:', error);
+    }
+  };
+  return element('div', { className: 'copy-box' }, box, button);
 }
 
 /**

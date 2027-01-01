@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import { sampleMap } from '../unit/maps.js';
-import { expect, test } from './app.js';
+import { agedMap, expect, test } from './app.js';
 
 /** @import { CDPSession, Page } from '@playwright/test' */
 
@@ -54,6 +54,21 @@ test('the buttons do all the work', async ({ app, page }) => {
   await app.answer('Trên điện thoại');
   await app.button('Quay lại').tap();
   await expect(page.getByRole('link')).toHaveText('Trên điện thoại9 chủ đề · vừa xong');
+});
+
+test('goes straight to the files to load maps', async ({ app, page }) => {
+  await app.openList();
+  const maps = [agedMap('a', 'Sơ đồ A', 1), agedMap('b', 'Sơ đồ B', 120)];
+  for (const [index, button] of [page.locator('#load-first'), page.locator('#load')].entries()) {
+    const chooser = page.waitForEvent('filechooser');
+    await button.tap();
+    await (
+      await chooser
+    ).setFiles({ name: 'tải về', mimeType: '', buffer: Buffer.from(JSON.stringify(maps[index])) });
+    await expect(page).toHaveTitle(`${maps[index].title} - MindFlow`);
+    await app.button('Quay lại').tap();
+    await expect(page.getByRole('link')).toHaveCount(index + 1);
+  }
 });
 
 test('nothing is cut off, whichever way the phone is held', async ({ app, page }) => {

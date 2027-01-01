@@ -2,8 +2,9 @@ import { EditorPage } from './editor-page.js';
 import { getLanguage, preferredLanguage, setLanguage, t } from './i18n.js';
 import { keepOnDevice, update } from './install.js';
 import { ListPage } from './list-page.js';
+import { MapLoader } from './map-loader.js';
 import { MapStore } from './store.js';
-import { byId, errorText, fillTexts, hideMessage, showMessage } from './ui.js';
+import { byId, dialogClosed, errorText, fillTexts, hideMessage, showMessage } from './ui.js';
 
 /** @import { Language } from './i18n.js' */
 /** @import { MindMap } from './model.js' */
@@ -13,22 +14,39 @@ const LANGUAGE_KEY = 'mindflow.language';
 const listPage = byId('list-page', HTMLElement);
 const editorPage = byId('editor-page', HTMLElement);
 const store = new MapStore();
-const list = new ListPage(store, (id) => (location.hash = addressOf(id)));
+const loader = new MapLoader(store, goTo);
+const list = new ListPage(store, goTo, () => loader.choose());
 /** Exported for tests. */
 export const editor = new EditorPage(store, leaveEditor);
 
 let isUpdateReady = false;
 let routeCount = 0;
 
-/** @param {string} id */
-const addressOf = (id) => `#/map/${id}`;
+/** @param {string | null} id */
+const addressOf = (id) => (id === null ? '#/' : `#/map/${id}`);
+
+/** The id of the map that the address is about, or null. */
+const addressedId = () => /^#\/map\/([\w-]+)$/.exec(location.hash)?.[1] ?? null;
+
+/**
+ * Goes to a map, or to the list for null, and waits until it shows what is stored now.
+ * @param {string | null} id
+ */
+async function goTo(id) {
+  await dialogClosed(); // or its answer would end up in another map.
+  if (id !== addressedId()) history.pushState(null, '', addressOf(id));
+  await route();
+}
 
 /** Shows what the address says: one map, or else the list. */
 async function route() {
-  const id = /^#\/map\/([\w-]+)$/.exec(location.hash)?.[1] ?? null;
-  const openId = editor.mapId;
-  if (id !== null && id === openId) return;
   const count = ++routeCount;
+  const id = addressedId();
+  const openId = editor.mapId;
+  if (id !== null && id === openId) {
+    await editor.refresh();
+    return;
+  }
   if (openId !== null && !(await editor.canLeave())) {
     history.pushState({ isAfterList: true }, '', addressOf(openId));
     return;
@@ -41,7 +59,7 @@ async function route() {
     showPage(editorPage);
     editor.open(map);
   } else {
-    if (id !== null) history.replaceState(null, '', '#/');
+    if (id !== null) history.replaceState(null, '', addressOf(null));
     editor.close();
     showPage(listPage);
     document.title = t('app_name');
@@ -73,7 +91,7 @@ function showPage(page) {
 
 function leaveEditor() {
   if (history.state?.isAfterList) history.back();
-  else location.replace('#/');
+  else location.replace(addressOf(null));
 }
 
 /** @param {Language} language */

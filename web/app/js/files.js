@@ -57,17 +57,71 @@ export async function deliver(file) {
   return true;
 }
 
+/** Folders can hold anything, so only these files in them are looked at. @param {{ name: string }} file */
+const mayHaveMaps = ({ name }) => /\.json$/i.test(name);
+
 /**
- * Lets the user pick files.
+ * Lets the user pick files, or a folder.
  * @param {HTMLInputElement} input
- * @returns {Promise<File[]>} Never settles if the user picks none, which old browsers do not tell.
+ * @param {boolean} isFolder
+ * @returns {Promise<File[]>} The files, or those in the folder that may have maps. Never settles if the user picks
+ * none, which old browsers do not tell.
  */
-export function pickFiles(input) {
+export function pickFiles(input, isFolder) {
+  input.webkitdirectory = isFolder;
   // Phones often do not know what kind of file a map is and would not let the user pick it.
-  input.accept = matchMedia('(pointer: coarse)').matches ? '' : '.json';
+  input.accept = isFolder || matchMedia('(pointer: coarse)').matches ? '' : '.json';
   input.value = '';
   return new Promise((resolve) => {
-    input.onchange = () => resolve(Array.from(input.files ?? []));
+    input.onchange = () => {
+      const files = Array.from(input.files ?? []);
+      if (files.length > 0) resolve(isFolder ? files.filter(mayHaveMaps) : files);
+    };
     input.click();
   });
+}
+
+/**
+ * @param {DataTransfer} transfer
+ * @returns {Promise<File[]>} The files that were dropped, and those in dropped folders that may have maps.
+ */
+export async function droppedFiles({ items }) {
+  // All at once, because browsers empty the list after the event.
+  const found = Array.from(items, (item) => {
+    const entry = item.webkitGetAsEntry();
+    return entry?.isDirectory ? filesIn(entry) : item.getAsFile();
+  });
+  return (await Promise.all(found)).flatMap((files) => files ?? []);
+}
+
+/**
+ * @param {FileSystemEntry} entry
+ * @returns {Promise<File[]>} The files in it that may have maps. What cannot be read is left out.
+ */
+async function filesIn(entry) {
+  try {
+    if (entry.isDirectory) {
+      const files = [];
+      for (const child of await childrenOf(entry)) files.push(await filesIn(child));
+      return files.flat();
+    }
+    const { file } = /** @type {FileSystemFileEntry} */ (entry);
+    return mayHaveMaps(entry) ? [await new Promise(file.bind(entry))] : [];
+  } catch (error) {
+    console.warn(error);
+    return [];
+  }
+}
+
+/** @param {FileSystemEntry} folder */
+async function childrenOf(folder) {
+  const reader = /** @type {FileSystemDirectoryEntry} */ (folder).createReader();
+  /** @type {FileSystemEntry[]} */
+  const children = [];
+  for (;;) {
+    /** @type {FileSystemEntry[]} */
+    const some = await new Promise(reader.readEntries.bind(reader)); // At most 100.
+    if (some.length === 0) return children;
+    children.push(...some);
+  }
 }

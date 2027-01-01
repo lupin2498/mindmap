@@ -174,7 +174,7 @@ test('a half finished release never gets installed', async ({ site, page }) => {
   await expect(page.locator('#message.shown')).toContainText('Đã có bản mới');
 });
 
-test('installs and opens in a window of its own', async ({ site, browserName, channel }) => {
+test('installs, opens in a window of its own and opens files', async ({ site, browserName, channel }) => {
   test.skip(browserName !== 'chromium', 'Only Chrome and Edge let tests install an app.');
   // The windows of the other tests count as private ones, which never install anything.
   const context = await chromium.launchPersistentContext(join(site.folder, 'profile'), {
@@ -198,6 +198,11 @@ test('installs and opens in a window of its own', async ({ site, browserName, ch
     await expect(window.locator('#empty-hint')).toBeVisible();
     expect(await window.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true);
     await expect(window.locator('#install-offer')).toBeHidden();
+
+    const file = join(site.folder, 'Kế hoạch.json');
+    writeFileSync(file, JSON.stringify({ ...sampleMap(), title: 'Kế hoạch' }));
+    await session.send('PWA.launchFilesInApp', { ...app, files: [file] });
+    await expect(window).toHaveTitle('Kế hoạch - MindFlow');
   } finally {
     await context.close();
   }

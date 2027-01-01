@@ -248,9 +248,32 @@ button:disabled::before {
   }
 }
 
+@media (min-width: 600px) {
+  #load {
+    display: flex;
+    gap: 8px;
+    padding: 0 14px;
+    font-weight: 600;
+  }
+
+  #load .caption {
+    display: block;
+  }
+}
+
 @media (max-width: 399px) {
   .toolbar .if-room {
     display: none;
+  }
+
+  #list-page h1 {
+    margin: 0 6px;
+    font-size: 17px;
+  }
+
+  #language {
+    min-width: 0;
+    padding: 0 10px;
   }
 }
 
@@ -340,6 +363,15 @@ button:disabled::before {
   text-align: center;
   white-space: pre-line;
   pointer-events: none;
+}
+
+#load-first {
+  justify-self: center;
+  margin-top: 20px;
+  border: 1px solid var(--outline);
+  background: var(--surface);
+  font-size: 14px;
+  pointer-events: auto;
 }
 
 #empty-hint[hidden],
@@ -572,6 +604,17 @@ dialog {
   opacity: 1;
 }
 
+.dialog p + p {
+  margin-top: 12px;
+}
+
+.copy-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
 .dialog ol {
   margin: 0;
   padding-left: 22px;
@@ -586,6 +629,7 @@ dialog {
 
 .dialog-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;

@@ -1,10 +1,24 @@
 import { test as base, expect } from '@playwright/test';
 import { findTopic } from '../../app/js/model.js';
+import { sampleMap } from '../unit/maps.js';
 
 export { expect };
 
-/** @import { Page } from '@playwright/test' */
+/** @import { FileChooser, Page } from '@playwright/test' */
 /** @import { MindMap } from '../../app/js/model.js' */
+
+/**
+ * @param {string} id
+ * @param {string} title
+ * @param {number} age In minutes.
+ * @returns {MindMap}
+ */
+export const agedMap = (id, title, age) => ({
+  ...sampleMap(),
+  id,
+  title,
+  updatedAt: Date.now() - age * 60_000,
+});
 
 /** Drives the app in one browser window. */
 export class App {
@@ -136,6 +150,35 @@ export class App {
     await box.fill(text);
     await this.page.locator('dialog .primary-button').click();
     await expect(this.page.locator('dialog')).toHaveCount(0);
+  }
+
+  /** Chooses files to load. @param {Parameters<FileChooser['setFiles']>[0]} files */
+  async chooseFiles(files) {
+    await this.page.locator('#load').click();
+    await this.#pick('Chọn file', files);
+  }
+
+  /** Chooses a folder to load. @param {string} path */
+  async chooseFolder(path) {
+    await this.page.locator('#load').click();
+    await this.#pick('Chọn thư mục', path);
+  }
+
+  /** @param {string} button @param {Parameters<FileChooser['setFiles']>[0]} files */
+  async #pick(button, files) {
+    const chooser = this.page.waitForEvent('filechooser');
+    await this.button(button).click();
+    await (await chooser).setFiles(files);
+  }
+
+  /** Drops files onto the page. @param {...{ name: string, text: string }} files */
+  async drop(...files) {
+    await this.page.evaluate((list) => {
+      const dataTransfer = new DataTransfer();
+      for (const { name, text } of list) dataTransfer.items.add(new File([text], name));
+      const options = { dataTransfer, bubbles: true, cancelable: true };
+      for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, options));
+    }, files);
   }
 
   /** @param {string} name */

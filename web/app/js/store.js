@@ -46,19 +46,23 @@ export class MapStore {
   }
 
   /**
-   * Keeps the map without changing the time of saving.
-   * @param {MindMap} map
+   * Keeps maps without changing the time of saving. If there is no space for all of them, it keeps none.
+   * @param {...MindMap} maps
    */
-  async put(map) {
-    await this.#run('readwrite', (maps) => maps.put(toPlain(map)));
-    this.#channel.postMessage(map.id);
+  async put(...maps) {
+    if (maps.length === 0) return;
+    await this.#run('readwrite', (stored) => {
+      const requests = maps.map((map) => stored.put(toPlain(map)));
+      return requests[requests.length - 1];
+    });
+    this.#channel.postMessage('put');
     this.#keep();
   }
 
   /** @param {string} id */
   async delete(id) {
     await this.#run('readwrite', (maps) => maps.delete(id));
-    this.#channel.postMessage(id);
+    this.#channel.postMessage('delete');
   }
 
   /** Asks the browser not to clear the maps when it runs out of space. */
