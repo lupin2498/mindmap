@@ -49,3 +49,16 @@ test.describe('a drag ends with the button of the mouse', () => {
     await app.expectTopic('b', { offsetX, offsetY });
   });
 });
+
+test('a double click edits a topic once, even if its text is open by then', async ({ app, page }) => {
+  await app.open(sampleMap());
+  const { x, y } = await app.positionOf('b');
+  await page.mouse.click(x, y);
+  await page.mouse.down({ clickCount: 2 });
+  await page.keyboard.press('F2');
+  await expect(page.locator('dialog textarea')).toBeFocused();
+  await page.mouse.up({ clickCount: 2 });
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+});

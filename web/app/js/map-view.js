@@ -3,6 +3,7 @@ import { badgeAt, dropTargetAt, edgeAt, linkAt, topicAt } from './hit-test.js';
 import { layOut } from './layout.js';
 import { CANVAS_COLOR, MapRenderer } from './map-renderer.js';
 import { nextTopic } from './topic-navigator.js';
+import { isDialogOpen } from './ui.js';
 import { Viewport } from './viewport.js';
 
 /** @import { Point, Rect } from './geometry.js' */
@@ -330,6 +331,8 @@ export class MapView {
     this.#endGesture();
 
     const { kind, box, target, grabbedAt } = gesture;
+    // If a key has opened a dialog since the press began, only a dragged topic is still to be put down.
+    if (isDialogOpen() && kind !== 'drag') return;
     const at = this.#positionOf(event);
     if (kind === 'press') {
       this.#tap(at, event.timeStamp, gesture.isFinger);
