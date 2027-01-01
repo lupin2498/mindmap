@@ -111,3 +111,21 @@ test('the arrow keys follow the picture', () => {
     );
   }
 });
+
+test('up and down get past topics at the same height', () => {
+  const children = ['x', 'y', 'z'].map((id) => ({ ...newTopic(id), id }));
+  // Dragged next to y.
+  Object.assign(children[2], { offsetX: 100, offsetY: -49 });
+  const layout = layOutSample({ a: { children } });
+  assert.equal(layout.find('z').rect.center.y, layout.find('y').rect.center.y);
+
+  const walk = (from, direction) => {
+    const path = [];
+    for (let box = layout.find(from); box && path.length < 9; box = nextTopic(layout, box, direction)) {
+      path.push(box.id);
+    }
+    return path;
+  };
+  assert.deepEqual(walk('x', 'down'), ['x', 'y', 'z']);
+  assert.deepEqual(walk('z', 'up'), ['z', 'y', 'x']);
+});
