@@ -9,6 +9,7 @@ import {
   byId,
   choose,
   dialogClosed,
+  DOUBLE_CLICK_TIME,
   errorText,
   hideMessage,
   isDialogOpen,
@@ -33,6 +34,7 @@ export class MapLoader {
   #store;
   #editor;
   #show;
+  #isChoosing = false;
   #last = Promise.resolve();
 
   /**
@@ -62,7 +64,7 @@ export class MapLoader {
     document.addEventListener('keydown', (event) => {
       if (pressedKeys(event) !== 'Ctrl+O') return;
       event.preventDefault();
-      if (!isDialogOpen()) this.choose();
+      if (!event.repeat && !isDialogOpen()) this.choose();
     });
 
     // Files that the user opens with the installed app.
@@ -76,7 +78,13 @@ export class MapLoader {
   async choose() {
     // Phones have no folders of maps, as only the app for Windows makes one.
     const answer = isTouch() ? 'files' : await askWhatToLoad();
-    if (answer) this.load(await pickFiles(byId('file-picker', HTMLInputElement), answer === 'folder'));
+    if (!answer || this.#isChoosing) return;
+    // For the second tap of a double tap, browsers would ask once more. Not all of them tell if the user picks none.
+    this.#isChoosing = true;
+    setTimeout(() => (this.#isChoosing = false), DOUBLE_CLICK_TIME);
+    const files = await pickFiles(byId('file-picker', HTMLInputElement), answer === 'folder');
+    this.#isChoosing = false;
+    this.load(files);
   }
 
   /**

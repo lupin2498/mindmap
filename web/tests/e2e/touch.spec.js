@@ -71,6 +71,18 @@ test('goes straight to the files to load maps', async ({ app, page }) => {
   }
 });
 
+test('asks for files only once after a double tap', async ({ app, page }) => {
+  await app.openList();
+  let count = 0;
+  page.on('filechooser', () => count++);
+  const button = await page.locator('#load').boundingBox();
+  const [x, y] = button ? [button.x + button.width / 2, button.y + button.height / 2] : [0, 0];
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(300);
+  expect(count).toBe(1);
+});
+
 test('nothing is cut off, whichever way the phone is held', async ({ app, page }) => {
   await app.open(sampleMap());
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
@@ -99,8 +111,7 @@ test('two taps on “Xóa” in the menu of a map only ask', async ({ app, page 
   await page.touchscreen.tap(x, y);
   await expect(page.getByText('Hành động này không thể hoàn tác.')).toBeVisible();
 
-  await app.button('Xóa').tap({ trial: true });
-  await page.touchscreen.tap(x, y);
+  await app.button('Xóa').tap();
   await expect(page.getByRole('link')).toHaveCount(0);
 });
 
