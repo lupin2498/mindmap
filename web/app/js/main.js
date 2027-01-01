@@ -132,6 +132,11 @@ byId('language', HTMLElement).onclick = () => {
   applyLanguage(language);
 };
 addEventListener('hashchange', route);
+addEventListener('keydown', (event) => {
+  // While it is down, it would go on to press the button that deletes, in the question that it has just opened.
+  const isHeldEnter = event.key === 'Enter' && event.repeat;
+  if (isHeldEnter && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+});
 addEventListener('beforeunload', (event) => {
   if (editor.hasUnsavedChanges) event.preventDefault();
 });
