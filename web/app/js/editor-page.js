@@ -11,6 +11,7 @@ import {
   confirmLoss,
   errorText,
   hideMessage,
+  isDialogOpen,
   pickColor,
   pressedKeys,
   showMenu,
@@ -247,7 +248,7 @@ export class EditorPage {
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
     // The Enter that closed a dialog still arrives here, but has done its work.
-    if (this.#page.hidden || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (this.#page.hidden || event.defaultPrevented || isDialogOpen()) return;
     const keys = pressedKeys(event);
     const run = this.#keys[keys];
     // Buttons need Enter, Space and Tab for themselves.

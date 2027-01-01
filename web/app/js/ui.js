@@ -206,7 +206,10 @@ function openModal(dialog) {
   return answer;
 }
 
-/** Waits until no dialog or menu is open. */
+/** Whether keys are for a dialog or menu. */
+export const isDialogOpen = () => document.querySelector('dialog[open]') !== null;
+
+/** Waits until the user has answered all dialogs and menus. */
 export async function dialogClosed() {
   while (answers.size > 0) await Promise.all(answers);
 }

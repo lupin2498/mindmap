@@ -11,6 +11,7 @@ import {
   element,
   errorText,
   iconButton,
+  isDialogOpen,
   mapDetails,
   pressedKeys,
   showMenu,
@@ -123,12 +124,11 @@ export class ListPage {
 
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
-    if (this.#page.hidden || document.querySelector('dialog[open]')) return;
+    if (this.#page.hidden || isDialogOpen()) return;
     const keys = pressedKeys(event);
     const card = this.#focusedCard;
     if (keys === 'Ctrl+N')
       this.#create(); // Only installed apps get this one.
-    else if (keys === 'Ctrl+O') this.#loadMaps();
     else if (keys === 'F2' && card) this.#rename(card);
     else if (keys === 'Delete' && card) this.#delete(card);
     else if (!this.#moveFocus(keys)) return;

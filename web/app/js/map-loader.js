@@ -11,8 +11,10 @@ import {
   dialogClosed,
   errorText,
   hideMessage,
+  isDialogOpen,
   isTouch,
   mapDetails,
+  pressedKeys,
   showMessage,
 } from './ui.js';
 
@@ -50,6 +52,13 @@ export class MapLoader {
       if (!event.dataTransfer || !hasFiles(event.dataTransfer)) return;
       event.preventDefault();
       this.load(await droppedFiles(event.dataTransfer));
+    });
+
+    // Instead of the browser's own way to open files, which leaves the app.
+    document.addEventListener('keydown', (event) => {
+      if (pressedKeys(event) !== 'Ctrl+O') return;
+      event.preventDefault();
+      if (!isDialogOpen()) this.choose();
     });
 
     // Files that the user opens with the installed app.

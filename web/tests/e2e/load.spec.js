@@ -71,6 +71,17 @@ test('can be found right at the start', async ({ app, page }) => {
   }
 });
 
+test('has the same key everywhere', async ({ app, page }) => {
+  await app.open(A);
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Control+O');
+  await page.keyboard.press('Control+O'); // Nothing more: the question is there already.
+  await expect(page.locator('dialog')).toHaveCount(1);
+  await app.button('Chọn file').click();
+  await (await chooser).setFiles(upload(fileOf('b.json', B)));
+  await expect(page).toHaveTitle('Sơ đồ B - MindFlow');
+});
+
 test('loads several files at once', async ({ app, page }) => {
   await app.openList();
   await app.chooseFiles([upload(fileOf('a.json', A)), upload(fileOf('sao lưu.json', B, C))]);
