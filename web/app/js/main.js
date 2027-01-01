@@ -15,7 +15,7 @@ const LANGUAGE_KEY = 'mindflow.language';
 const listPage = byId('list-page', HTMLElement);
 const editorPage = byId('editor-page', HTMLElement);
 const store = new MapStore();
-const loader = new MapLoader(store, goTo);
+const loader = new MapLoader(store, () => editor.saveChanges(), goTo);
 const list = new ListPage(store, goTo, () => loader.choose());
 /** Exported for tests. */
 export const editor = new EditorPage(store, leaveEditor);

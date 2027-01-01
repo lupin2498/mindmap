@@ -30,15 +30,18 @@ const RESULT_TIME = 8000;
 
 export class MapLoader {
   #store;
+  #saveChanges;
   #show;
   #last = Promise.resolve();
 
   /**
    * @param {MapStore} store
+   * @param {() => Promise<boolean>} saveChanges Saves what is left to save in the open map. Says so if that fails.
    * @param {(id: string | null) => Promise<void>} show Goes to the map, or to the list for null.
    */
-  constructor(store, show) {
+  constructor(store, saveChanges, show) {
     this.#store = store;
+    this.#saveChanges = saveChanges;
     this.#show = show;
 
     // Files can be dropped anywhere, and texts into text boxes. Browsers would leave the app for anything else.
@@ -104,6 +107,9 @@ export class MapLoader {
       showMessage(rejected.length === 1 ? reasonFor(rejected[0]) : t('no_maps_found'));
       return;
     }
+    // Or what the user is typing by now, or could not save before, would later replace the same map from a file.
+    await dialogClosed();
+    if (!(await this.#saveChanges())) return;
 
     /** @type {MindMap[]} */
     const added = [];

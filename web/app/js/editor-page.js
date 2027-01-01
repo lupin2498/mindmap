@@ -160,13 +160,14 @@ export class EditorPage {
     this.#editor = null;
   }
 
+  /** @returns {Promise<boolean>} Whether nothing is left to save, maybe after one more try. */
+  async saveChanges() {
+    return !this.hasUnsavedChanges || this.#save();
+  }
+
   /** Asks before leaving would lose changes, which only happens if they could not be saved. */
   async canLeave() {
-    return (
-      !this.hasUnsavedChanges ||
-      (await this.#save()) ||
-      confirmLoss(t('app_name'), t('discard_confirm'), t('discard'))
-    );
+    return (await this.saveChanges()) || confirmLoss(t('app_name'), t('discard_confirm'), t('discard'));
   }
 
   /** Takes over what another window has changed in this map. @returns {Promise<void>} */
