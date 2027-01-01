@@ -13,6 +13,8 @@ const LINK_COLOR = '#868E96';
 const LEAF_ALPHA = '14';
 const GHOST_ALPHA = 'A0';
 const ARROW_LENGTH = 8;
+/** How far the widest note reaches from the middle of its line. The line can be shorter. */
+const NOTE_REACH = 80;
 
 const PICTURE_SCALE = 2;
 const PICTURE_MARGIN = 8;
@@ -42,7 +44,8 @@ export class MapRenderer {
     const boxes = layout.boxes.filter((box) => box.rect.inflate(2 * BADGE_RADIUS + 8).intersects(visible));
     const lines = layout.boxes.flatMap((box) => {
       const curve = edgeCurve(box);
-      return curve && box.parent?.rect.union(box.rect).intersects(visible) ? [{ box, curve }] : [];
+      const area = box.parent?.rect.union(box.rect).inflate(NOTE_REACH);
+      return curve && area?.intersects(visible) ? [{ box, curve }] : [];
     });
     const arrows = links.flatMap((link) => {
       const curve = linkCurve(layout, link);
