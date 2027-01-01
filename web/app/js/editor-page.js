@@ -10,6 +10,7 @@ import {
   bindCommands,
   byId,
   confirmLoss,
+  DOUBLE_CLICK_TIME,
   errorText,
   hideMessage,
   isDialogOpen,
@@ -399,7 +400,10 @@ export class EditorPage {
     try {
       const name = fileName(this.#open.map.title, 'png');
       this.#isDrawingPicture = true;
-      const picture = await this.view.toPng().finally(() => (this.#isDrawingPicture = false));
+      const picture = await this.view.toPng().finally(() => {
+        // A small map is drawn before the second click of a double click, which does not ask for one more.
+        setTimeout(() => (this.#isDrawingPicture = false), DOUBLE_CLICK_TIME);
+      });
       const file = new File([picture], name, { type: 'image/png' });
       const isDownload = await deliver(file);
       if (!isDownload) return;

@@ -98,6 +98,16 @@ test.describe('the picture of a map', () => {
     await expect.poll(() => downloads.length).toBe(2);
     await expect(app.message).toContainText('Đã tải ảnh về máy');
   });
+
+  test('is made once for a double click, even if that takes no time', async ({ app, page }) => {
+    await app.open(sampleMap());
+    let downloads = 0;
+    page.on('download', () => downloads++);
+    await app.button('Xuất ảnh PNG').dblclick({ delay: 50 });
+    await expect(app.message).toContainText('Đã tải ảnh về máy');
+    await page.waitForTimeout(1500); // Chromium can take a second to get round to a picture.
+    expect(downloads).toBe(1);
+  });
 });
 
 /**

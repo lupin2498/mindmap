@@ -14,7 +14,7 @@ import { AUTO_COLOR, countTopics } from './model.js';
 const MESSAGE_TIME = 3500;
 const ACTION_MESSAGE_TIME = 8000;
 /** Windows takes two clicks within this time as a double click. */
-const DOUBLE_CLICK_TIME = 500;
+export const DOUBLE_CLICK_TIME = 500;
 const MENU_MARGIN = 8;
 
 /**
