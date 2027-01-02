@@ -233,22 +233,26 @@ test.describe('gestures', () => {
    * Keeps the page from noticing what the fingers do for a while after this.
    * @param {Page} page
    * @param {'pointerdown' | 'pointerup'} type
+   * @param {number} [time]
    */
-  const beBusyAfter = (page, type) =>
-    page.evaluate((name) => {
+  const beBusyAfter = (page, type, time = 500) =>
+    page.evaluate(([name, duration]) => {
       const work = () => {
         const start = performance.now();
-        while (performance.now() - start < 500);
+        while (performance.now() - start < duration);
       };
       addEventListener(name, () => setTimeout(work), { once: true });
-    }, type);
+    }, /** @type {const} */ ([type, time]));
+
+  // Once the page has time again, it is up to the browser whether it tells of the finger or of the time first.
+  const BUSY_TIMES = [460, 470, 480, 490, 500, 510];
 
   test('a swipe is no hold, even if the page is busy', async ({ app, page }) => {
     await app.open(sampleMap());
-    // Several times, because it is up to the browser what the page gets to know first.
-    for (const direction of [1, -1, 1, -1, 1, -1]) {
+    for (const [index, time] of BUSY_TIMES.entries()) {
+      const direction = index % 2 ? -1 : 1;
       const b = await app.positionOf('b');
-      await beBusyAfter(page, 'pointerdown');
+      await beBusyAfter(page, 'pointerdown', time);
       const swipe = [touch('touchStart', b)];
       for (const distance of [20, 40, 60, 80]) {
         await page.waitForTimeout(20);
@@ -258,6 +262,21 @@ test.describe('gestures', () => {
       expect(direction * ((await app.positionOf('b')).x - b.x)).toBeGreaterThan(40);
     }
     expect(await app.stored('sample-id')).toEqual(sampleMap());
+  });
+
+  test('a tap is no hold, even if the page is busy', async ({ app, page }) => {
+    await app.open(sampleMap());
+    const b = await app.positionOf('b');
+    for (const time of BUSY_TIMES) {
+      await page.touchscreen.tap(30, 300);
+      expect((await app.state()).topicId).toBeNull();
+      await beBusyAfter(page, 'pointerdown', time);
+      const start = touch('touchStart', b);
+      await page.waitForTimeout(50);
+      await Promise.all([start, touch('touchEnd')]);
+      expect((await app.state()).topicId).toBe('b');
+      await expect(page.getByRole('menuitem')).toHaveCount(0);
+    }
   });
 
   test('two taps edit, even if the page is busy', async ({ app, page }) => {

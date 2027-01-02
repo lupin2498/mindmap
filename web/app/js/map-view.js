@@ -45,6 +45,7 @@ const EDGE_SPEED = 0.015;
  * @typedef {object} Gesture
  * @property {'press' | 'hold' | 'pan' | 'drag' | 'pinch'} kind
  * @property {number} pointerId
+ * @property {number} time When it began.
  * @property {Point} start
  * @property {Point} last
  * @property {Point} grabbedAt The start, in canvas units.
@@ -307,7 +308,8 @@ export class MapView {
     ) {
       clearTimeout(this.#holdTimer);
       // A finger that does not hold a topic first moves the map, or there would be no way around on a small screen.
-      const isDrag = gesture.box?.parent && !this.isLinking && (gesture.kind === 'hold' || !gesture.isFinger);
+      const isDrag =
+        gesture.box?.parent && !this.isLinking && (!gesture.isFinger || isHeld(gesture, event.timeStamp));
       gesture.kind = isDrag ? 'drag' : 'pan';
       if (!this.isLinking) this.#canvas.style.cursor = 'grabbing';
     }
@@ -334,10 +336,10 @@ export class MapView {
     // If a key has opened a dialog since the press began, only a dragged topic is still to be put down.
     if (isDialogOpen() && kind !== 'drag') return;
     const at = this.#positionOf(event);
-    if (kind === 'press') {
-      this.#tap(at, event.timeStamp, gesture.isFinger);
-    } else if (kind === 'hold') {
+    if (isHeld(gesture, event.timeStamp)) {
       this.#openMenu(at, FINGER.tolerance);
+    } else if (kind === 'press' || kind === 'hold') {
+      this.#tap(at, event.timeStamp, gesture.isFinger);
     } else if (kind === 'drag' && box) {
       const { x, y } = this.#viewport.toCanvas(at);
       if (target) this.#listener.onReparent(box.id, target.id);
@@ -538,6 +540,7 @@ export class MapView {
     this.#gesture = {
       kind,
       pointerId: event.pointerId,
+      time: event.timeStamp,
       start: at,
       last: at,
       grabbedAt: p,
@@ -681,3 +684,11 @@ export class MapView {
  */
 const intoEdge = (position, length) =>
   clamp(EDGE - position, 0, EDGE) - clamp(position - (length - EDGE), 0, EDGE);
+
+/**
+ * Whether a finger had been held in its place by that time. A busy page gets to know late what a finger did, maybe only after
+ * it has taken it for held.
+ * @param {Gesture} gesture
+ * @param {number} time
+ */
+const isHeld = (gesture, time) => gesture.kind === 'hold' && time - gesture.time >= LONG_PRESS_TIME;
