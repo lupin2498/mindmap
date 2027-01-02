@@ -81,6 +81,8 @@ Chạy trên Windows 10 (phiên bản 1803 trở lên) và Windows 11, không ph
 | `MindFlow-Setup.exe` | Muốn cài vào máy. Không cần quyền quản trị; có biểu tượng trên màn hình nền và trong menu Start. |
 | `MindFlow.exe` | Muốn chạy ngay, không cài. Chép file này đi đâu cũng chạy được. |
 
+Lên bản mới thì mở `MindFlow-Setup.exe` của bản mới và cài đè, không cần gỡ bản cũ. Sơ đồ và cài đặt vẫn giữ nguyên.
+
 ### Nếu Windows không cho mở
 
 Hai file chưa có chữ ký số nên Windows chặn chúng ở lần mở đầu tiên sau khi tải về.
