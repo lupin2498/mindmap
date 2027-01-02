@@ -14,7 +14,12 @@ public sealed class MapRenderer : ITextMeasurer
     public static readonly Brush CanvasBrush = Fill(FromRgb(0xF4F6FB));
 
     private const double ExportScale = 2;
-    private const double MaxExportPixels = 8192;
+    private const double ExportMargin = 8;
+
+    /// <summary>Maps grow in height, so a low limit on the sides would leave nothing to read on a big one.</summary>
+    private const double MaxExportSide = 32767;
+    private const double MaxExportArea = 8192 * 8192;
+
     private const double MaxLabelWidth = 140;
     private const byte LeafFillAlpha = 0x14;
     private const byte GhostAlpha = 160;
@@ -126,15 +131,17 @@ public sealed class MapRenderer : ITextMeasurer
     /// <summary>The whole map as an image, without selection marks.</summary>
     public BitmapSource RenderBitmap(LayoutResult layout, IReadOnlyList<CrossLink> links)
     {
-        RectD bounds = layout.Bounds;
-        double scale = Math.Min(ExportScale, MaxExportPixels / Math.Max(bounds.Width, bounds.Height));
-        int width = Math.Max(1, (int)(bounds.Width * scale)), height = Math.Max(1, (int)(bounds.Height * scale));
+        RectD area = AreaOf(layout, links);
+        double scale = Math.Min(
+            Math.Min(ExportScale, MaxExportSide / Math.Max(area.Width, area.Height)),
+            Math.Sqrt(MaxExportArea / (area.Width * area.Height)));
+        int width = Math.Max(1, (int)(area.Width * scale)), height = Math.Max(1, (int)(area.Height * scale));
 
         var visual = new DrawingVisual();
         using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawRectangle(CanvasBrush, null, new Rect(0, 0, width, height));
-            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, -bounds.Left * scale, -bounds.Top * scale));
+            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, -area.Left * scale, -area.Top * scale));
             Draw(dc, layout, links);
         }
 
@@ -142,6 +149,21 @@ public sealed class MapRenderer : ITextMeasurer
         bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
+    }
+
+    /// <summary>Everything that is drawn. Notes on links can stick out further than the topics.</summary>
+    private RectD AreaOf(LayoutResult layout, IReadOnlyList<CrossLink> links)
+    {
+        RectD area = layout.Bounds;
+        foreach (CrossLink link in links)
+        {
+            if (link.Label.Length > 0 && HitTest.LinkCurveOf(layout, link) is { } curve)
+            {
+                area = area.Union(HitTest.LabelChip(curve.Middle, link.Label, this).Inflate(ExportMargin));
+            }
+        }
+
+        return area;
     }
 
     public static Color FromRgb(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);

@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MindFlow.Data;
+using MindFlow.Editor;
 using MindFlow.Localization;
 using MindFlow.Model;
 using Xunit;
@@ -176,21 +177,67 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         app.CreateMap("Bản đồ: số 1");
         Input.Press(Key.Tab);
         app.Answer("Nhánh");
-        Input.Press(Key.LeftCtrl, Key.E);
-
-        Becomes(1, () => _profile.Pictures().Count());
-        string file = _profile.Pictures().Single();
-        Assert.StartsWith("MindFlow_Bản đồ số 1_", Path.GetFileName(file));
-        Becomes(true, () => app.HasButton("Open folder"));
+        BitmapSource picture = Export(app);
+        Assert.StartsWith("MindFlow_Bản đồ số 1_", Path.GetFileName(_profile.Pictures().Single()));
         Screenshot("export");
-
-        using FileStream stream = File.OpenRead(file);
-        var picture = new FormatConvertedBitmap(
-            BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad), PixelFormats.Bgr32, null, 0);
-        var pixels = new int[picture.PixelWidth * picture.PixelHeight];
-        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
         Assert.InRange(picture.PixelWidth, 500, 1500);
-        Assert.True(pixels.Distinct().Count() > 20);
+        Assert.True(Pixels(picture, new Int32Rect(0, 0, picture.PixelWidth, picture.PixelHeight)).Distinct().Count() > 20);
+    }
+
+    [Fact]
+    public void Texts_in_the_picture_of_a_big_map_can_be_read()
+    {
+        var branch = new MindNode("Branch");
+        for (int i = 0; i < 900; i++) branch.Children.Add(new MindNode("Topic " + i));
+        MindMapDoc doc = _maps.Create("Big", "Center");
+        doc.Root.Children.Add(branch);
+        _maps.Save(doc);
+        using var app = new RunningApp();
+        Input.Press(Key.Enter);
+        Becomes("Big - MindFlow", () => app.Title);
+
+        var time = Stopwatch.StartNew();
+        BitmapSource picture = Export(app);
+        Report($"902 topics: {picture.PixelWidth} x {picture.PixelHeight} picture in {time.ElapsedMilliseconds} ms");
+        LayoutResult layout = new MindMapLayout(new MapRenderer()).Compute(doc.Root);
+        double scale = picture.PixelHeight / layout.Bounds.Height;
+        Assert.InRange(scale, 0.6, 2);
+
+        // Where the last topic has its text.
+        RectD text = layout.Boxes.Last().Rect.Inflate(-6);
+        int[] pixels = Pixels(picture, new Int32Rect(
+            (int)((text.Left - layout.Bounds.Left) * scale),
+            (int)((text.Top - layout.Bounds.Top) * scale),
+            (int)(text.Width * scale),
+            (int)(text.Height * scale)));
+        Assert.InRange(pixels.Min(pixel => pixel & 0xFF), 0, 120);
+    }
+
+    [Fact]
+    public void A_picture_has_room_for_notes_that_stick_out()
+    {
+        // The left side is an edge of the map, with topics that are much narrower than the note between them.
+        var left = new MindNode("Left");
+        for (int i = 0; i < 9; i++) left.Children.Add(new MindNode($"{i}"));
+        MindMapDoc doc = _maps.Create("Notes", "Center");
+        doc.Root.Children.Add(new MindNode("Right"));
+        doc.Root.Children.Add(left);
+        doc.Links.Add(new CrossLink(left.Children[0].Id, left.Children[8].Id, "A long note on the line between them"));
+        _maps.Save(doc);
+        using var app = new RunningApp();
+        Input.Press(Key.Enter);
+        Becomes("Notes - MindFlow", () => app.Title);
+
+        BitmapSource picture = Export(app);
+        int width = picture.PixelWidth, height = picture.PixelHeight;
+        int[] edges = new[]
+        {
+            new Int32Rect(0, 0, width, 1),
+            new Int32Rect(0, 0, 1, height),
+            new Int32Rect(width - 1, 0, 1, height),
+            new Int32Rect(0, height - 1, width, 1),
+        }.SelectMany(edge => Pixels(picture, edge)).Distinct().ToArray();
+        Assert.Equal(new[] { 0xF4F6FB }, edges);
     }
 
     [Fact]
@@ -369,6 +416,14 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     private static string Outline(MindNode topic) =>
         topic.Children.Count == 0 ? topic.Text : $"{topic.Text}({string.Join(", ", topic.Children.Select(Outline))})";
 
+    /// <summary>The colours in a part of a picture, as 0xRRGGBB.</summary>
+    private static int[] Pixels(BitmapSource picture, Int32Rect part)
+    {
+        var pixels = new int[part.Width * part.Height];
+        new FormatConvertedBitmap(picture, PixelFormats.Bgr32, null, 0).CopyPixels(part, pixels, part.Width * 4, 0);
+        return pixels.Select(pixel => pixel & 0xFFFFFF).ToArray();
+    }
+
     private static TimeSpan Time(Action start, Func<bool> isDone)
     {
         var time = Stopwatch.StartNew();
@@ -423,6 +478,15 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessageTimeout(
         IntPtr window, int message, IntPtr wParam, string lParam, int flags, int timeout, out IntPtr result);
+
+    /// <summary>Has the app make the first picture of the map that is open.</summary>
+    private BitmapSource Export(RunningApp app)
+    {
+        Input.Press(Key.LeftCtrl, Key.E);
+        Becomes(true, () => app.HasButton("Open folder"));
+        using FileStream stream = File.OpenRead(_profile.Pictures().Single());
+        return BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+    }
 
     private string Outline(MindMapDoc doc) => Outline(Load(doc).Root);
 
