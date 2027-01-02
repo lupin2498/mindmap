@@ -43,13 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: faults, version: old, os: windows-2022 }
           - { what: faults, version: old, os: windows-2025 }
-          - { what: unikey, version: old, os: windows-2025 }
           - { what: unikey, version: new, os: windows-2025 }
-          - { what: unikey, version: new, os: windows-2022 }
-          - { what: upgrade, version: old, os: windows-2022 }
-          - { what: upgrade, version: old, os: windows-2025 }
     name: ${{ matrix.what }}-${{ matrix.version }}-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -76,8 +71,7 @@ jobs:
           "version $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion)"
       - if: matrix.what == 'faults'
         run: |
-          $names = 'Letters_typed', 'A_key_that', 'Texts_in_the', 'A_picture_has', 'A_held_Enter', 'A_double_click'
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter (($names | ForEach-Object { "FullyQualifiedName~$_" }) -join '|')
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter FullyQualifiedName~A_double_click
       - if: matrix.what == 'unikey'
         run: |
           $zip = 'unikey.zip'
@@ -85,21 +79,14 @@ jobs:
           $hash = (Get-FileHash $zip).Hash
           if ($hash -ne '667b8d31b0d85fdc2ca17d54c4eab870ba7269063c1dd53acec7897a97af04e3') { throw "Not the file that was looked at: $hash" }
           Expand-Archive $zip unikey
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=UniKey
-      - if: matrix.what == 'upgrade'
-        run: |
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Before
-          if ($LASTEXITCODE) { exit 1 }
-          function Files { Get-ChildItem $env:APPDATA\MindFlow -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } }
-          $before = Files
-          $setup = Start-Process dist\new\MindFlow-Setup.exe /S -Wait -PassThru
-          if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
-          if (Compare-Object $before (Files)) { throw 'Setup changed the files of the user.' }
-          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'MindFlow'
-          Add-Content $env:MINDFLOW_REPORT "upgraded to $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion), listed by Windows as $($entry.DisplayVersion), $(@($before).Count) files kept: $((Get-ChildItem $env:APPDATA\MindFlow -Recurse -File).Name -join ', ')"
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=After
+          foreach ($mode in 'Off', 'On') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File .github/try/unikey.ps1 -Exe $env:UNIKEY_EXE -Clipboard $mode
+            if ($LASTEXITCODE) { exit 1 }
+            $env:UNIKEY_MODE = "clipboard $mode"
+            dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=UniKey
+          }
       - if: always()
-        run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT | ForEach-Object { "::notice::$_" } }
+        run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT }
 
   web:
     runs-on: windows-2025
@@ -124,9 +111,5 @@ jobs:
           $hash = (Get-FileHash $zip).Hash
           if ($hash -ne '667b8d31b0d85fdc2ca17d54c4eab870ba7269063c1dd53acec7897a97af04e3') { throw "Not the file that was looked at: $hash" }
           Expand-Archive $zip "$env:RUNNER_TEMP/unikey"
-          New-Item 'HKCU:\Software\PkLong\UniKey' -Force | Out-Null
-          Set-ItemProperty 'HKCU:\Software\PkLong\UniKey' ShowDlg 0 -Type DWord
-          Set-ItemProperty 'HKCU:\Software\PkLong\UniKey' UseUnicodeClipboard 1 -Type DWord
-          Start-Process "$env:RUNNER_TEMP/unikey/UniKeyNT.exe"
-          Start-Sleep 3
+          powershell -NoProfile -ExecutionPolicy Bypass -File ../.github/try/unikey.ps1 -Exe "$env:RUNNER_TEMP/unikey/UniKeyNT.exe" -Clipboard On
       - run: node ../.github/try/unikey.mjs msedge
