@@ -208,6 +208,43 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
+    public void A_double_click_on_delete_only_asks()
+    {
+        const int count = 18;
+        for (int i = 0; i < count; i++) _maps.Create("Map " + i, "x");
+        using var app = new RunningApp();
+        Rect[] cards = Enumerable.Range(0, count).Select(i => app.BoundsOf("Map " + i)).ToArray();
+
+        // Where the menu has its item, seen from the click that opens it, and where the question has its button.
+        Point click = CenterOf(cards[0]);
+        Input.RightClick(click);
+        Input.Press(Key.Up);
+        Vector toItem = FocusedPlace - click;
+        Input.Press(Key.Enter);
+        app.WaitForDialog();
+        Point button = FocusedPlace;
+        Input.Press(Key.Escape);
+        Becomes(true, () => app.IsInFront);
+
+        // A menu that has its item right there.
+        click = cards.Select(card => Nearest(card, button - toItem)).OrderBy(p => (p + toItem - button).Length).First();
+        Assert.InRange((click + toItem - button).Length, 0, 15);
+        Input.RightClick(click);
+        Input.DoubleClick(button);
+        Assert.Equal(count, _maps.List().Count);
+        app.WaitForDialog();
+        Screenshot("question");
+
+        Thread.Sleep(500);
+        Input.Click(button);
+        Becomes(count - 1, () => _maps.List().Count);
+
+        static Point Nearest(Rect card, Point p) => new Point(
+            Math.Max(card.Left + 3, Math.Min(card.Right - 3, p.X)),
+            Math.Max(card.Top + 3, Math.Min(card.Bottom - 3, p.Y)));
+    }
+
+    [Fact]
     public void Deleting_a_map_from_its_menu_shows_at_once()
     {
         _maps.Create("Old", "x");

@@ -26,4 +26,8 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool AllowSetForegroundWindow(int processId);
+
+    /// <returns>In milliseconds.</returns>
+    [DllImport("user32.dll")]
+    public static extern int GetDoubleClickTime();
 }

@@ -7,9 +7,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using MindFlow.Editor;
 using MindFlow.Localization;
 using MindFlow.Model;
+using MindFlow.Platform;
 
 namespace MindFlow.Views;
 
@@ -65,6 +67,16 @@ public partial class DialogWindow : Window
         var dialog = new DialogWindow(heading, new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap }, action);
         dialog.OkButton.Style = (Style)dialog.FindResource("DangerButton");
         dialog.Loaded += (_, _) => dialog.OkButton.Focus();
+
+        // The second click of a double click on what asks the question can come down on this button.
+        dialog.OkButton.IsHitTestVisible = false;
+        var doubleClick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(NativeMethods.GetDoubleClickTime()) };
+        doubleClick.Tick += (_, _) =>
+        {
+            doubleClick.Stop();
+            dialog.OkButton.IsHitTestVisible = true;
+        };
+        doubleClick.Start();
         return shell.ShowModal(dialog);
     }
 

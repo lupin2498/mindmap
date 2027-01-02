@@ -70,6 +70,9 @@ internal sealed class RunningApp : IDisposable
 
     public bool IsInFront => GetForegroundWindow() == Window;
 
+    /// <summary>The middle of what has the keyboard focus, in any window.</summary>
+    public static Point FocusedPlace => CenterOf(AutomationElement.FocusedElement.Current.BoundingRectangle);
+
     private AutomationElement Map => Element("Map");
 
     /// <summary>Waits until something is as expected.</summary>
@@ -110,13 +113,23 @@ internal sealed class RunningApp : IDisposable
     /// <summary>The middle of the button or map card with this name.</summary>
     public Point ButtonAt(string name) => ButtonAt(Window, name);
 
-    public static Point ButtonAt(IntPtr window, string name)
-    {
-        Becomes(true, () => FindButton(window, name) is { } button && button.Current.IsEnabled);
-        return CenterOf(FindButton(window, name)!.Current.BoundingRectangle);
-    }
+    public static Point ButtonAt(IntPtr window, string name) => CenterOf(BoundsOf(window, name));
+
+    /// <summary>The place of the button or map card with this name.</summary>
+    public Rect BoundsOf(string name) => BoundsOf(Window, name);
 
     public bool HasButton(string name) => FindButton(Window, name) != null;
+
+    /// <summary>Waits for the dialog that opens now.</summary>
+    public void WaitForDialog()
+    {
+        Becomes(true, () =>
+        {
+            GetWindowThreadProcessId(GetForegroundWindow(), out int process);
+            return !IsInFront && process == _process.Id;
+        });
+        Input.Settle();
+    }
 
     /// <summary>Types into the dialog that opens now and confirms it.</summary>
     public void Answer(string text)
@@ -212,7 +225,7 @@ internal sealed class RunningApp : IDisposable
         return bitmap;
     }
 
-    private static Point CenterOf(Rect r) => new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
+    public static Point CenterOf(Rect r) => new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
 
     private AutomationElement Element(string id) => AutomationElement.FromHandle(Window)
         .FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
@@ -233,20 +246,16 @@ internal sealed class RunningApp : IDisposable
         }
     }
 
+    private static Rect BoundsOf(IntPtr window, string name)
+    {
+        Becomes(true, () => FindButton(window, name) is { } button && button.Current.IsEnabled);
+        return FindButton(window, name)!.Current.BoundingRectangle;
+    }
+
     private static AutomationElement? FindButton(IntPtr window, string name) =>
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
             new PropertyCondition(AutomationElement.NameProperty, name)));
-
-    private void WaitForDialog()
-    {
-        Becomes(true, () =>
-        {
-            GetWindowThreadProcessId(GetForegroundWindow(), out int process);
-            return !IsInFront && process == _process.Id;
-        });
-        Input.Settle();
-    }
 
     private const int KeepPlaceAndSize = 0x0001 | 0x0002;
 

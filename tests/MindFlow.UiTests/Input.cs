@@ -55,6 +55,15 @@ internal static class Input
         Settle();
     }
 
+    public static void DoubleClick(Point p)
+    {
+        Move(p);
+        Send(MouseEvent(LeftDown), MouseEvent(LeftUp));
+        Thread.Sleep(200);
+        Send(MouseEvent(LeftDown), MouseEvent(LeftUp));
+        Settle();
+    }
+
     public static void RightClick(Point p)
     {
         Move(p);
