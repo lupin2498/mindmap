@@ -43,8 +43,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: faults, version: old, os: windows-2022 }
           - { what: faults, version: old, os: windows-2025 }
+          - { what: unikey, version: new, os: windows-2025 }
+          - { what: upgrade, version: old, os: windows-2022 }
+          - { what: upgrade, version: old, os: windows-2025 }
     name: ${{ matrix.what }}-${{ matrix.version }}-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -70,7 +72,7 @@ jobs:
           if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
           "version $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion)"
       - if: matrix.what == 'faults'
-        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter FullyQualifiedName~A_double_click_on_delete
+        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter FullyQualifiedName~A_double_click
       - if: matrix.what == 'unikey'
         run: |
           $zip = 'unikey.zip'
@@ -84,31 +86,17 @@ jobs:
             $env:UNIKEY_MODE = "clipboard $mode"
             dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=UniKey
           }
+      - if: matrix.what == 'upgrade'
+        run: |
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Before
+          if ($LASTEXITCODE) { exit 1 }
+          function Files { Get-ChildItem $env:APPDATA\MindFlow -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } }
+          $before = Files
+          $setup = Start-Process dist\new\MindFlow-Setup.exe /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
+          if (Compare-Object $before (Files)) { throw 'Setup changed the files of the user.' }
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'MindFlow'
+          Add-Content $env:MINDFLOW_REPORT "::notice::upgraded to $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion), listed by Windows as $($entry.DisplayVersion), $(@($before).Count) files kept: $((Get-ChildItem $env:APPDATA\MindFlow -Recurse -File).Name -join ', ')"
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=After
       - if: always()
         run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT }
-
-  web:
-    runs-on: windows-2025
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - name: Start UniKey, set to use the clipboard
-        shell: pwsh
-        run: |
-          $zip = "$env:RUNNER_TEMP/unikey.zip"
-          curl.exe -sSL --retry 3 -o $zip 'https://sourceforge.net/projects/unikey/files/unikey-win/4.6%20RC2/unikey46RC2-230919-win64.zip/download'
-          $hash = (Get-FileHash $zip).Hash
-          if ($hash -ne '667b8d31b0d85fdc2ca17d54c4eab870ba7269063c1dd53acec7897a97af04e3') { throw "Not the file that was looked at: $hash" }
-          Expand-Archive $zip "$env:RUNNER_TEMP/unikey"
-          powershell -NoProfile -ExecutionPolicy Bypass -File ../.github/try/unikey.ps1 -Exe "$env:RUNNER_TEMP/unikey/UniKeyNT.exe" -Clipboard On
-      - run: node ../.github/try/unikey.mjs msedge
