@@ -66,7 +66,7 @@ public sealed class MenuTry : IClassFixture<CleanProfile>, IDisposable
             if (items.Length == 0) items = own;
         }
 
-        Vector toItem = (items.Length > 0 ? CenterOf(items.Last().Current.BoundingRectangle) : click + new Vector(90, 73)) - click;
+        Vector toItem = CenterOf(items.Single(item => item.Current.Name == "Delete").Current.BoundingRectangle) - click;
         Input.Press(Key.Enter);
         app.WaitForDialog();
         Point button = FocusedPlace;
@@ -78,6 +78,7 @@ public sealed class MenuTry : IClassFixture<CleanProfile>, IDisposable
         {
             int before = _maps.List().Count;
             Input.RightClick(button - toItem);
+            _lines.Add($"item at {app.MenuItemAt("Delete")}");
             Input.DoubleClick(button, gap);
             Thread.Sleep(800);
             _lines.Add($"gap {gap}: {before} -> {_maps.List().Count} maps, {(app.IsInFront ? "no question" : "question open")}, title {app.Title}");

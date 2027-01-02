@@ -67,12 +67,12 @@ jobs:
           Set-Culture vi-VN
           Set-WinHomeLocation -GeoId 251
           Copy-Item .github/try/*.cs tests/MindFlow.UiTests/
+          (Get-Content tests/MindFlow.UiTests/Input.cs -Raw).Replace('DoubleClick(Point p)', 'DoubleClick(Point p, int gap = 200)').Replace('Thread.Sleep(200)', 'Thread.Sleep(gap)') | Set-Content tests/MindFlow.UiTests/Input.cs
           $setup = Start-Process dist\${{ matrix.version }}\MindFlow-Setup.exe /S -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
           "version $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion)"
       - if: matrix.what == 'menu'
         run: |
-          (Get-Content tests/MindFlow.UiTests/Input.cs -Raw).Replace('DoubleClick(Point p)', 'DoubleClick(Point p, int gap = 200)').Replace('Thread.Sleep(200)', 'Thread.Sleep(gap)') | Set-Content tests/MindFlow.UiTests/Input.cs
           $env:UNIKEY_MODE = '${{ matrix.version }}'
           dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Menu
       - if: matrix.what == 'unikey'
