@@ -74,6 +74,30 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
+    public void Letters_typed_without_a_text_box_delete_nothing()
+    {
+        using var app = new RunningApp();
+        MindMapDoc doc = app.CreateMap("UniKey");
+        Input.Press(Key.Tab);
+        app.Answer("One");
+        Becomes("Central Topic(One)", () => Outline(doc));
+
+        // This is how UniKey makes "â" of "aa". It does so wherever the user types.
+        Input.Press(Key.A);
+        Input.Type("·");
+        Input.Press(Key.Back);
+        Input.Press(Key.Back);
+        Input.Type("â");
+        Assert.Equal("One", app.SelectedTopic);
+        Assert.Equal("Central Topic(One)", Outline(doc));
+
+        Input.Press(Key.Left);
+        Input.Press(Key.Right);
+        Input.Press(Key.Back);
+        Becomes("Central Topic", () => Outline(doc));
+    }
+
+    [Fact]
     public void Mouse_moves_and_rearranges_topics()
     {
         using var app = new RunningApp();

@@ -26,6 +26,9 @@ public partial class EditorView : UserControl
     private readonly MapEditor _editor;
     private bool _hasUnsavedChanges;
 
+    /// <summary>Whether the user has typed letters since the last command, although no text box is open.</summary>
+    private bool _isTyping;
+
     public EditorView(MainWindow shell, MapRepository maps, MindMapDoc doc)
     {
         InitializeComponent();
@@ -78,10 +81,28 @@ public partial class EditorView : UserControl
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        Action? command = CommandFor(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        Action? command = CommandFor(key, Keyboard.Modifiers);
         if (command == null) return;
         e.Handled = true;
+
+        // UniKey and others put the signs on Vietnamese letters by taking them back with Backspace and typing them again.
+        // They do so without a text box too, which must not delete the topic.
+        if (key == Key.Back && _isTyping) return;
+        _isTyping = false;
         command();
+    }
+
+    protected override void OnPreviewTextInput(TextCompositionEventArgs e)
+    {
+        base.OnPreviewTextInput(e);
+        if (e.Text.Any(c => !char.IsControl(c))) _isTyping = true;
+    }
+
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseDown(e);
+        _isTyping = false;
     }
 
     private Action? CommandFor(Key key, ModifierKeys modifiers) => (modifiers, key) switch
