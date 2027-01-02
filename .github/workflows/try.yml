@@ -43,7 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: faults, version: old, os: windows-2025 }
+          - { what: menu, version: old, os: windows-2025 }
+          - { what: menu, version: new, os: windows-2025 }
           - { what: unikey, version: new, os: windows-2025 }
     name: ${{ matrix.what }}-${{ matrix.version }}-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -69,9 +70,11 @@ jobs:
           $setup = Start-Process dist\${{ matrix.version }}\MindFlow-Setup.exe /S -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
           "version $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion)"
-      - if: matrix.what == 'faults'
+      - if: matrix.what == 'menu'
         run: |
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter FullyQualifiedName~A_double_click
+          (Get-Content tests/MindFlow.UiTests/Input.cs -Raw).Replace('DoubleClick(Point p)', 'DoubleClick(Point p, int gap = 200)').Replace('Thread.Sleep(200)', 'Thread.Sleep(gap)') | Set-Content tests/MindFlow.UiTests/Input.cs
+          $env:UNIKEY_MODE = '${{ matrix.version }}'
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Menu
       - if: matrix.what == 'unikey'
         run: |
           $zip = 'unikey.zip'

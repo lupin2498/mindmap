@@ -1,53 +1,53 @@
 # Starts UniKey, sets "Always use clipboard for unicode" in its own dialog, and shows what it saves.
 param([string]$Exe, [string]$Clipboard = 'Off')
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [System.Windows.Automation.AutomationElement]
-$everything = [System.Windows.Automation.Condition]::TrueCondition
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Win {
+  delegate bool Each(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each e, IntPtr p);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint process);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public class Part { public IntPtr Handle; public int Id; public string Class, Text; public bool IsVisible, IsOn; }
+  static Part Look(IntPtr h) {
+    var text = new StringBuilder(300); var name = new StringBuilder(100);
+    GetWindowText(h, text, 300); GetClassName(h, name, 100);
+    return new Part { Handle = h, Id = GetDlgCtrlID(h), Class = name.ToString(), Text = text.ToString(), IsVisible = IsWindowVisible(h), IsOn = SendMessage(h, 0xF0, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero };
+  }
+  public static Part[] PartsOf(int process) {
+    var parts = new List<Part>();
+    EnumWindows((h, p) => {
+      uint owner; GetWindowThreadProcessId(h, out owner);
+      if (owner == process && IsWindowVisible(h)) EnumChildWindows(h, (child, q) => { parts.Add(Look(child)); return true; }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return parts.ToArray();
+  }
+  public static void Click(IntPtr h) { PostMessage(h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
+}
+'@
 $settings = 'HKCU:\Software\PkLong\UniKey'
-function Note($text) { "::notice title=UniKey set to $Clipboard::$($text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A')" }
-
 Get-Process UniKeyNT -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 1
 New-Item $settings -Force | Out-Null
 Set-ItemProperty $settings ShowDlg 1 -Type DWord
 $process = Start-Process $Exe -PassThru
 Start-Sleep 4
+function Parts { [Win]::PartsOf($process.Id) }
+function Push($part) { [Win]::Click($part.Handle); Start-Sleep 1 }
 
-function Parts {
-  $own = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $process.Id)
-  foreach ($window in $A::RootElement.FindAll('Children', $own)) {
-    $window
-    foreach ($part in $window.FindAll('Descendants', $everything)) { $part }
-  }
-}
-function Show($parts) {
-  ($parts | ForEach-Object {
-    $state = $null
-    if ($_.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$state)) { $state = $state.Current.ToggleState }
-    "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType\.') `"$($_.Current.Name)`" $($_.Current.AutomationId) $state"
-  }) -join "`n"
-}
-function Push($name) {
-  $button = Parts | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and $_.Current.Name -match $name } | Select-Object -First 1
-  if (!$button) { return $false }
-  $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-  Start-Sleep 1
-  $true
-}
-
-$option = Parts | Where-Object { $_.Current.Name -match 'lipboard' } | Select-Object -First 1
-if (!$option) {
-  Note "No such option at first:`n$(Show (Parts))"
-  "expanded: $(Push '>>|M. r.ng|Expand|More')"
-  $option = Parts | Where-Object { $_.Current.Name -match 'lipboard' } | Select-Object -First 1
-}
-if ($option) {
-  $toggle = $option.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-  if ("$($toggle.Current.ToggleState)" -ne $Clipboard) { $toggle.Toggle(); Start-Sleep 1 }
-}
-$shown = Show (Parts)
-$closed = Push '^&?(Close|OK|.{1,4}ng|T.skbar)$'
+Push (Parts | Where-Object Id -eq 1023) # Expand
+$option = Parts | Where-Object Text -match 'lipboard' | Select-Object -First 1
+if ($option -and ($option.IsOn -ne ($Clipboard -eq 'On'))) { Push $option }
+$shown = (Parts | Where-Object Class -match 'Button' | ForEach-Object { "$($_.Id) $($_.Text) $(if ($_.IsOn) { 'ON' }) $(if (!$_.IsVisible) { 'hidden' })" }) -join "`n"
+Push (Parts | Where-Object Id -eq 1) # Close
 $saved = (Get-ItemProperty $settings).PSObject.Properties | Where-Object Name -notlike 'PS*' | ForEach-Object { "$($_.Name)=$($_.Value)" }
-Note "closed: $closed; saved: $($saved -join ', ')`n$shown"
+$text = "saved: $($saved -join ', '); still open: $(@(Parts).Count)`n$shown"
+"::notice title=UniKey set to $Clipboard::$($text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A')"
 if (!(Get-Process UniKeyNT -ErrorAction SilentlyContinue)) { throw 'UniKey is not running any more.' }
