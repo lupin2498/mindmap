@@ -20,14 +20,12 @@ public static class TopicNavigator
     {
         if (direction is Direction.Up or Direction.Down)
         {
-            // Up and down run through the whole column, across neighbouring branches.
-            IEnumerable<TopicBox> column = layout.Boxes
-                .Where(box => box.Depth == from.Depth && box.Side == from.Side && box != from);
-            return direction == Direction.Up
-                ? column.Where(box => box.Rect.CenterY <= from.Rect.CenterY)
-                    .OrderByDescending(box => box.Rect.CenterY).FirstOrDefault()
-                : column.Where(box => box.Rect.CenterY > from.Rect.CenterY)
-                    .OrderBy(box => box.Rect.CenterY).FirstOrDefault();
+            // Up and down run through the whole column, across neighbouring branches and past topics at the same height.
+            List<TopicBox> column = layout.Boxes
+                .Where(box => box.Depth == from.Depth && box.Side == from.Side)
+                .OrderBy(box => box.Rect.CenterY)
+                .ToList();
+            return column.ElementAtOrDefault(column.IndexOf(from) + (direction == Direction.Down ? 1 : -1));
         }
 
         int side = direction == Direction.Right ? 1 : -1;
