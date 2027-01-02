@@ -90,7 +90,7 @@ public partial class EditorView : UserControl
         // They do so without a text box too, which must not delete the topic.
         if (key == Key.Back && _isTyping) return;
         _isTyping = false;
-        command();
+        if (!e.IsRepeat || GoesOn(key)) command();
     }
 
     protected override void OnPreviewTextInput(TextCompositionEventArgs e)
@@ -104,6 +104,12 @@ public partial class EditorView : UserControl
         base.OnPreviewMouseDown(e);
         _isTyping = false;
     }
+
+    /// <summary>Whether the command of this key goes on while it is held down. All else happens once.</summary>
+    private static bool GoesOn(Key key) =>
+        key is Key.Left or Key.Right or Key.Up or Key.Down
+            or Key.Z or Key.Y
+            or Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract;
 
     private Action? CommandFor(Key key, ModifierKeys modifiers) => (modifiers, key) switch
     {

@@ -98,6 +98,25 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
+    public void A_key_that_stays_down_changes_a_map_once()
+    {
+        using var app = new RunningApp();
+        MindMapDoc doc = app.CreateMap("Held");
+        Input.Hold(Key.Enter);
+        Assert.Equal("Central Topic", Outline(doc));
+        app.Answer("One");
+        foreach (string text in new[] { "Two", "Three" })
+        {
+            Input.Press(Key.Enter);
+            app.Answer(text);
+        }
+
+        Becomes("Central Topic(One, Two, Three)", () => Outline(doc));
+        Input.Hold(Key.Delete);
+        Assert.Equal("Central Topic(One, Two)", Outline(doc));
+    }
+
+    [Fact]
     public void Mouse_moves_and_rearranges_topics()
     {
         using var app = new RunningApp();
@@ -172,6 +191,20 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
         Assert.InRange(picture.PixelWidth, 500, 1500);
         Assert.True(pixels.Distinct().Count() > 20);
+    }
+
+    [Fact]
+    public void A_held_Enter_does_not_answer_the_question_it_opens()
+    {
+        _maps.Create("Old", "x");
+        using var app = new RunningApp();
+        Input.RightClick(app.ButtonAt("Old"));
+        Input.Press(Key.Up);
+        Input.Hold(Key.Enter);
+        Assert.Single(_maps.List());
+
+        app.Confirm();
+        Becomes(0, () => _maps.List().Count);
     }
 
     [Fact]

@@ -22,6 +22,21 @@ internal static class Input
         Settle();
     }
 
+    /// <summary>Keeps a key down for a second. Like a keyboard, sends it again and again after a moment.</summary>
+    public static void Hold(Key key)
+    {
+        Send(KeyEvent(key, 0));
+        Thread.Sleep(500);
+        for (int i = 0; i < 15; i++)
+        {
+            Send(KeyEvent(key, 0));
+            Thread.Sleep(33);
+        }
+
+        Send(KeyEvent(key, KeyUp));
+        Settle();
+    }
+
     public static void Type(string text)
     {
         foreach (char c in text)

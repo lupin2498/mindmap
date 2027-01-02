@@ -116,5 +116,13 @@ public partial class DialogWindow : Window
         }
     }
 
+    /// <summary>Enter can still be down from what opened the dialog, and would answer it before anyone has read it.</summary>
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        bool isNewLine = Keyboard.Modifiers == ModifierKeys.Shift && e.OriginalSource is TextBox;
+        if (e.Key == Key.Enter && e.IsRepeat && !isNewLine) e.Handled = true;
+    }
+
     private void OnOkClick(object sender, RoutedEventArgs e) => DialogResult = true;
 }
