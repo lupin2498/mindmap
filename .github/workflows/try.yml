@@ -43,9 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: menu, version: old, os: windows-2025 }
-          - { what: menu, version: new, os: windows-2025 }
-          - { what: unikey, version: new, os: windows-2025 }
+          - { what: faults, version: old, os: windows-2022 }
+          - { what: faults, version: old, os: windows-2025 }
     name: ${{ matrix.what }}-${{ matrix.version }}-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -67,14 +66,11 @@ jobs:
           Set-Culture vi-VN
           Set-WinHomeLocation -GeoId 251
           Copy-Item .github/try/*.cs tests/MindFlow.UiTests/
-          (Get-Content tests/MindFlow.UiTests/Input.cs -Raw).Replace('DoubleClick(Point p)', 'DoubleClick(Point p, int gap = 200)').Replace('Thread.Sleep(200)', 'Thread.Sleep(gap)') | Set-Content tests/MindFlow.UiTests/Input.cs
           $setup = Start-Process dist\${{ matrix.version }}\MindFlow-Setup.exe /S -Wait -PassThru
           if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
           "version $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion)"
-      - if: matrix.what == 'menu'
-        run: |
-          $env:UNIKEY_MODE = '${{ matrix.version }}'
-          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Menu
+      - if: matrix.what == 'faults'
+        run: dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter FullyQualifiedName~A_double_click_on_delete
       - if: matrix.what == 'unikey'
         run: |
           $zip = 'unikey.zip'

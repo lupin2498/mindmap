@@ -95,7 +95,10 @@ try {
     hands('-Text', text);
     await page.waitForTimeout(500);
     const after = `${await topics()} / ${await selected()}`;
-    log(`${after === before ? 'kept' : 'LOST'} with "${text}": ${before} -> ${after}, dialogs ${await page.locator('dialog').count()}; ${await keys()}`);
+    const dialogs = await page.locator('dialog').count();
+    const isKept = after === before && dialogs === 0;
+    log(`${isKept ? 'kept' : 'LOST'} with "${text}": ${before} -> ${after}, dialogs ${dialogs}; ${await keys()}`);
+    if (dialogs > 0) await page.keyboard.press('Escape');
   }
 } catch (error) {
   log(`ERROR ${error.stack}`);
