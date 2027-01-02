@@ -292,6 +292,26 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
     }
 
     [Fact]
+    public void A_double_click_on_the_button_deletes_one_topic()
+    {
+        using var app = new RunningApp();
+        MindMapDoc doc = app.CreateMap("Twice");
+        foreach (string text in new[] { "One", "Two" })
+        {
+            Input.Press(Key.Tab);
+            app.Answer(text);
+        }
+
+        Becomes("Central Topic(One(Two))", () => Outline(doc));
+        Input.DoubleClick(app.ButtonAt("Delete"));
+        Thread.Sleep(1000);
+        Assert.Equal("Central Topic(One)", Outline(doc));
+
+        Input.Click(app.ButtonAt("Delete"));
+        Becomes("Central Topic", () => Outline(doc));
+    }
+
+    [Fact]
     public void Deleting_a_map_from_its_menu_shows_at_once()
     {
         _maps.Create("Old", "x");

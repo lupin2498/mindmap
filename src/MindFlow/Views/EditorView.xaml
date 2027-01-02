@@ -85,6 +85,7 @@
                               Caption="{DynamicResource T.delete}"
                               Click="OnDeleteClick"
                               Icon="{StaticResource Icon.Delete}"
+                              PreviewMouseLeftButtonDown="OnDeletePressed"
                               Shortcut="Delete"/>
             </StackPanel>
         </Border>

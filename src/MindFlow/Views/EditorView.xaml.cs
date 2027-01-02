@@ -385,6 +385,9 @@ public partial class EditorView : UserControl
 
     private void OnDeleteClick(object sender, RoutedEventArgs e) => Delete();
 
+    /// <summary>The second click of a double click would delete the topic above, which is selected by then.</summary>
+    private void OnDeletePressed(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
     private void OnZoomInClick(object sender, RoutedEventArgs e) => ZoomIn();
 
     private void OnZoomOutClick(object sender, RoutedEventArgs e) => ZoomOut();
