@@ -1,0 +1,132 @@
+name: Try
+
+on:
+  push:
+    paths: [.github/try/**, .github/workflows/try.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  installers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+      - run: |
+          dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+          git worktree add ../old b9a072f
+          cp global.json ../old/
+          for version in old new; do
+            source=$([ $version = old ] && echo ../old || echo .)
+            mkdir -p $source/dist dist/$version
+            dotnet build $source/src/MindFlow -c Release
+            makensis -V2 $source/installer/MindFlow.nsi
+            cp $source/dist/MindFlow-Setup.exe dist/$version/
+          done
+          sha256sum dist/*/* | sed 's/^/::notice::/'
+          echo 'b1367e06eb487b53e58cc057febb91bba893685fe0bed91c1899e6b9b1aae5cf  dist/old/MindFlow-Setup.exe' | sha256sum -c
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installers
+          path: dist
+
+  app:
+    needs: installers
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: faults, version: old, os: windows-2022 }
+          - { what: faults, version: old, os: windows-2025 }
+          - { what: unikey, version: old, os: windows-2025 }
+          - { what: unikey, version: new, os: windows-2025 }
+          - { what: unikey, version: new, os: windows-2022 }
+          - { what: upgrade, version: old, os: windows-2022 }
+          - { what: upgrade, version: old, os: windows-2025 }
+    name: ${{ matrix.what }}-${{ matrix.version }}-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      MINDFLOW_EXE: C:\Users\runneradmin\AppData\Local\Programs\MindFlow\MindFlow.exe
+      MINDFLOW_REPORT: ${{ github.workspace }}\report.txt
+      UNIKEY_EXE: ${{ github.workspace }}\unikey\UniKeyNT.exe
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+      - uses: actions/download-artifact@v7
+        with:
+          name: installers
+          path: dist
+      - name: Install
+        run: |
+          Set-Culture vi-VN
+          Set-WinHomeLocation -GeoId 251
+          Copy-Item .github/try/*.cs tests/MindFlow.UiTests/
+          $setup = Start-Process dist\${{ matrix.version }}\MindFlow-Setup.exe /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
+          "version $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion)"
+      - if: matrix.what == 'faults'
+        run: |
+          $names = 'Letters_typed', 'A_key_that', 'Texts_in_the', 'A_picture_has', 'A_held_Enter', 'A_double_click'
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter (($names | ForEach-Object { "FullyQualifiedName~$_" }) -join '|')
+      - if: matrix.what == 'unikey'
+        run: |
+          $zip = 'unikey.zip'
+          curl.exe -sSL --retry 3 -o $zip 'https://sourceforge.net/projects/unikey/files/unikey-win/4.6%20RC2/unikey46RC2-230919-win64.zip/download'
+          $hash = (Get-FileHash $zip).Hash
+          if ($hash -ne '667b8d31b0d85fdc2ca17d54c4eab870ba7269063c1dd53acec7897a97af04e3') { throw "Not the file that was looked at: $hash" }
+          Expand-Archive $zip unikey
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=UniKey
+      - if: matrix.what == 'upgrade'
+        run: |
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=Before
+          if ($LASTEXITCODE) { exit 1 }
+          function Files { Get-ChildItem $env:APPDATA\MindFlow -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } }
+          $before = Files
+          $setup = Start-Process dist\new\MindFlow-Setup.exe /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup failed with exit code $($setup.ExitCode)." }
+          if (Compare-Object $before (Files)) { throw 'Setup changed the files of the user.' }
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'MindFlow'
+          Add-Content $env:MINDFLOW_REPORT "upgraded to $((Get-Item $env:MINDFLOW_EXE).VersionInfo.FileVersion), listed by Windows as $($entry.DisplayVersion), $(@($before).Count) files kept: $((Get-ChildItem $env:APPDATA\MindFlow -Recurse -File).Name -join ', ')"
+          dotnet test tests/MindFlow.UiTests --logger GitHubActions --filter Stage=After
+      - if: always()
+        run: if (Test-Path $env:MINDFLOW_REPORT) { Get-Content $env:MINDFLOW_REPORT | ForEach-Object { "::notice::$_" } }
+
+  web:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Start UniKey, set to use the clipboard
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/unikey.zip"
+          curl.exe -sSL --retry 3 -o $zip 'https://sourceforge.net/projects/unikey/files/unikey-win/4.6%20RC2/unikey46RC2-230919-win64.zip/download'
+          $hash = (Get-FileHash $zip).Hash
+          if ($hash -ne '667b8d31b0d85fdc2ca17d54c4eab870ba7269063c1dd53acec7897a97af04e3') { throw "Not the file that was looked at: $hash" }
+          Expand-Archive $zip "$env:RUNNER_TEMP/unikey"
+          New-Item 'HKCU:\Software\PkLong\UniKey' -Force | Out-Null
+          Set-ItemProperty 'HKCU:\Software\PkLong\UniKey' ShowDlg 0 -Type DWord
+          Set-ItemProperty 'HKCU:\Software\PkLong\UniKey' UseUnicodeClipboard 1 -Type DWord
+          Start-Process "$env:RUNNER_TEMP/unikey/UniKeyNT.exe"
+          Start-Sleep 3
+      - run: node ../.github/try/unikey.mjs msedge
