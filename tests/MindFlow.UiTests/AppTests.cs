@@ -263,8 +263,8 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         Rect[] cards = Enumerable.Range(0, count).Select(i => app.BoundsOf("Map " + i)).ToArray();
 
         // Where the menu has its item, seen from the click that opens it, and where the question has its button.
-        // At the top of the page, as a menu at the bottom of the screen opens upwards.
-        Point click = CenterOf(cards.OrderBy(card => card.Top).First());
+        // At the top left, as menus open the other way at the right and at the bottom of the screen.
+        Point click = CenterOf(cards.OrderBy(card => card.Top).ThenBy(card => card.Left).First());
         Input.RightClick(click);
         Vector toItem = app.MenuItemAt("Delete") - click;
         Input.Click(click + toItem);
@@ -278,11 +278,11 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         Input.RightClick(click);
         Assert.InRange((app.MenuItemAt("Delete") - button).Length, 0, 15);
         Input.DoubleClick(button);
+        Thread.Sleep(1000);
         Assert.Equal(count, _maps.List().Count);
         app.WaitForDialog();
         Screenshot("question");
 
-        Thread.Sleep(500);
         Input.Click(button);
         Becomes(count - 1, () => _maps.List().Count);
 
