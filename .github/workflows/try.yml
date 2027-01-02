@@ -1,0 +1,44 @@
+name: Try
+
+on:
+  push:
+    paths: [.github/try/**, .github/workflows/try.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  unikey:
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [msedge, chrome]
+    name: unikey-${{ matrix.channel }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Start UniKey
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/unikey.zip"
+          curl.exe -sSL --retry 3 -o $zip 'https://sourceforge.net/projects/unikey/files/unikey-win/4.6%20RC2/unikey46RC2-230919-win64.zip/download'
+          $hash = (Get-FileHash $zip).Hash
+          if ($hash -ne '667b8d31b0d85fdc2ca17d54c4eab870ba7269063c1dd53acec7897a97af04e3') { throw "Not the file that was looked at: $hash" }
+          Expand-Archive $zip "$env:RUNNER_TEMP/unikey"
+          New-Item 'HKCU:\Software\PkLong\UniKey' -Force | Out-Null
+          Set-ItemProperty 'HKCU:\Software\PkLong\UniKey' ShowDlg 0 -Type DWord
+          Start-Process "$env:RUNNER_TEMP/unikey/UniKeyNT.exe"
+          Start-Sleep 3
+          Get-Process UniKeyNT | Format-Table Id, MainWindowTitle, StartTime
+      - run: node ../.github/try/unikey.mjs ${{ matrix.channel }}
