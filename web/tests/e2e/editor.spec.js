@@ -67,6 +67,17 @@ test('does not delete a topic because UniKey puts signs on letters', async ({ ap
   await app.expectChildren('root', ['a', 'c']);
 });
 
+test('deletes one topic for a double click on the button', async ({ app }) => {
+  await app.open(sampleMap());
+  await app.click('c1');
+  await app.button('Xóa').dblclick({ delay: 50 });
+  await app.expectChildren('c', []);
+  expect(await app.state()).toMatchObject({ topicId: 'c' });
+
+  await app.button('Xóa').click();
+  await app.expectChildren('root', ['a', 'b']);
+});
+
 test('folds, deletes and colours a branch', async ({ app, page }) => {
   await app.open(sampleMap());
   await app.click('a');

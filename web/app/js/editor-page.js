@@ -18,6 +18,7 @@ import {
   pressedKeys,
   showMenu,
   showMessage,
+  skipDoubleClick,
 } from './ui.js';
 
 /** @import { Point } from './geometry.js' */
@@ -266,9 +267,13 @@ export class EditorPage {
       collapse: topic && topic.children.length > 0,
       delete: isLink || (topic && !isRoot),
     })) {
-      const button = this.#page.querySelector(`[data-command="${name}"]`);
-      /** @type {HTMLButtonElement} */ (button).disabled = !isEnabled;
+      this.#button(name).disabled = !isEnabled;
     }
+  }
+
+  /** @param {string} command */
+  #button(command) {
+    return /** @type {HTMLButtonElement} */ (this.#page.querySelector(`[data-command="${command}"]`));
   }
 
   /** @param {KeyboardEvent} event */
@@ -380,7 +385,10 @@ export class EditorPage {
     const count = countTopics(topic);
     const isSure =
       count === 1 || (await confirmLoss(t('delete_node'), t('delete_node_confirm', count), t('delete')));
-    if (isSure) this.view.selectTopic(this.#open.deleteTopic(topic.id));
+    if (!isSure) return;
+    this.view.selectTopic(this.#open.deleteTopic(topic.id));
+    // The second click of a double click would delete the topic above, which is selected now.
+    skipDoubleClick(this.#button('delete'));
   }
 
   #escape() {

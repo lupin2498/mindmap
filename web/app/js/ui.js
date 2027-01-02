@@ -276,6 +276,15 @@ export async function askText({ heading, hint, text, ok, isMultiline = false }) 
 }
 
 /**
+ * Has a button take no click for as long as the second one of a double click can come.
+ * @param {HTMLElement} button
+ */
+export function skipDoubleClick(button) {
+  button.style.pointerEvents = 'none';
+  setTimeout(() => (button.style.pointerEvents = ''), DOUBLE_CLICK_TIME);
+}
+
+/**
  * @param {string} heading
  * @param {string} question
  * @param {string} action Names what happens if the user agrees; it cannot be undone.
@@ -284,8 +293,7 @@ export async function confirmLoss(heading, question, action) {
   const okButton = submitButton('ok', action, 'primary-button danger');
   okButton.autofocus = true;
   // The second click of a double click on what asks the question can come down on this button.
-  okButton.style.pointerEvents = 'none';
-  setTimeout(() => (okButton.style.pointerEvents = ''), DOUBLE_CLICK_TIME);
+  skipDoubleClick(okButton);
   return (
     (await showDialog(heading, [element('p', { textContent: question })], [cancelButton(), okButton])) !==
     null
