@@ -70,7 +70,7 @@ internal sealed class RunningApp : IDisposable
 
     public bool IsInFront => GetForegroundWindow() == Window;
 
-    /// <summary>The middle of what has the keyboard focus, in any window.</summary>
+    /// <summary>The middle of what has the keyboard focus, in any window. With a menu open, that is still the window.</summary>
     public static Point FocusedPlace => CenterOf(AutomationElement.FocusedElement.Current.BoundingRectangle);
 
     private AutomationElement Map => Element("Map");
@@ -113,12 +113,15 @@ internal sealed class RunningApp : IDisposable
     /// <summary>The middle of the button or map card with this name.</summary>
     public Point ButtonAt(string name) => ButtonAt(Window, name);
 
-    public static Point ButtonAt(IntPtr window, string name) => CenterOf(BoundsOf(window, name));
+    public static Point ButtonAt(IntPtr window, string name) => CenterOf(BoundsOf(window, ControlType.Button, name));
 
     /// <summary>The place of the button or map card with this name.</summary>
-    public Rect BoundsOf(string name) => BoundsOf(Window, name);
+    public Rect BoundsOf(string name) => BoundsOf(Window, ControlType.Button, name);
 
-    public bool HasButton(string name) => FindButton(Window, name) != null;
+    /// <summary>The middle of an item in the menu that opens now.</summary>
+    public Point MenuItemAt(string name) => CenterOf(BoundsOf(Window, ControlType.MenuItem, name));
+
+    public bool HasButton(string name) => Find(Window, ControlType.Button, name) != null;
 
     /// <summary>Waits for the dialog that opens now.</summary>
     public void WaitForDialog()
@@ -246,15 +249,15 @@ internal sealed class RunningApp : IDisposable
         }
     }
 
-    private static Rect BoundsOf(IntPtr window, string name)
+    private static Rect BoundsOf(IntPtr window, ControlType type, string name)
     {
-        Becomes(true, () => FindButton(window, name) is { } button && button.Current.IsEnabled);
-        return FindButton(window, name)!.Current.BoundingRectangle;
+        Becomes(true, () => Find(window, type, name) is { } element && element.Current.IsEnabled);
+        return Find(window, type, name)!.Current.BoundingRectangle;
     }
 
-    private static AutomationElement? FindButton(IntPtr window, string name) =>
+    private static AutomationElement? Find(IntPtr window, ControlType type, string name) =>
         AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants, new AndCondition(
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, type),
             new PropertyCondition(AutomationElement.NameProperty, name)));
 
     private const int KeepPlaceAndSize = 0x0001 | 0x0002;

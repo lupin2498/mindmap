@@ -266,9 +266,8 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         // At the top of the page, as a menu at the bottom of the screen opens upwards.
         Point click = CenterOf(cards.OrderBy(card => card.Top).First());
         Input.RightClick(click);
-        Input.Press(Key.Up);
-        Vector toItem = FocusedPlace - click;
-        Input.Press(Key.Enter);
+        Vector toItem = app.MenuItemAt("Delete") - click;
+        Input.Click(click + toItem);
         app.WaitForDialog();
         Point button = FocusedPlace;
         Input.Press(Key.Escape);
@@ -276,8 +275,8 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
 
         // A menu that has its item right there.
         click = cards.Select(card => Nearest(card, button - toItem)).OrderBy(p => (p + toItem - button).Length).First();
-        Assert.InRange((click + toItem - button).Length, 0, 15);
         Input.RightClick(click);
+        Assert.InRange((app.MenuItemAt("Delete") - button).Length, 0, 15);
         Input.DoubleClick(button);
         Assert.Equal(count, _maps.List().Count);
         app.WaitForDialog();
