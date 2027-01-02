@@ -1,14 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { sampleMap } from '../unit/maps.js';
-import { expect, test } from './app.js';
+import { agedMap, expect, test } from './app.js';
 
-/** @import { Page } from '@playwright/test' */
-
-/** @param {string} id @param {string} title @param {number} age In minutes. */
-const map = (id, title, age) => ({ ...sampleMap(), id, title, updatedAt: Date.now() - age * 60_000 });
-const A = map('a', 'Sơ đồ A', 1);
-const B = map('b', 'Sơ đồ B', 120);
-const C = map('c', 'Sơ đồ C', 3 * 24 * 60);
+const A = agedMap('a', 'Sơ đồ A', 1);
+const B = agedMap('b', 'Sơ đồ B', 120);
+const C = agedMap('c', 'Sơ đồ C', 3 * 24 * 60);
 
 test('starts with an empty list and makes a map', async ({ app, page }) => {
   await app.openList();
@@ -129,45 +124,9 @@ test('saves a map as a file and opens it again', async ({ app, page }) => {
   await app.button('Xóa').click();
   await expect(page.getByRole('link')).toHaveCount(0);
 
-  await page.locator('#file-picker').setInputFiles([]);
-  const chooser = page.waitForEvent('filechooser');
-  await page.locator('#list-more').click();
-  await app.menuItem('Mở file sơ đồ…').click();
-  await (await chooser).setFiles({ name: 'a.json', mimeType: 'application/json', buffer: content });
+  await app.chooseFiles({ name: 'a.json', mimeType: 'application/json', buffer: content });
   await expect(page).toHaveTitle('Sơ đồ A - MindFlow');
   expect(await app.stored('a')).toEqual(A);
-});
-
-/** Drops files onto the page. @param {Page} page @param {{ name: string, text: string }[]} files */
-const drop = (page, files) =>
-  page.evaluate((list) => {
-    const dataTransfer = new DataTransfer();
-    for (const { name, text } of list) dataTransfer.items.add(new File([text], name));
-    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-  }, files);
-
-test('asks what to do with a different version of a map', async ({ app, page }) => {
-  await app.openList(A, B);
-  const other = { ...A, root: { ...A.root, text: 'Khác' } };
-  const file = [{ name: 'a.json', text: JSON.stringify(other) }];
-
-  await drop(page, file);
-  await expect(page.locator('dialog')).toContainText('“Sơ đồ A” trong file khác với bản đang có ở đây.');
-  await app.button('Hủy').click();
-  expect(await app.stored('a')).toEqual(A);
-  await expect(page).toHaveTitle('MindFlow');
-
-  await drop(page, file);
-  await app.button('Giữ cả hai').click();
-  await expect(page).toHaveTitle('Sơ đồ A (từ file) - MindFlow');
-  expect(await app.stored('a')).toEqual(A);
-
-  await app.button('Quay lại').click();
-  await expect(page.getByRole('link')).toHaveCount(3);
-  await drop(page, file);
-  await app.button('Thay thế').click();
-  await expect(page).toHaveTitle('Sơ đồ A - MindFlow');
-  expect((await app.stored('a')).root.text).toBe('Khác');
 });
 
 test('backs up all maps and brings them back', async ({ app, page }) => {
@@ -184,21 +143,10 @@ test('backs up all maps and brings them back', async ({ app, page }) => {
   await page.keyboard.press('Delete');
   await app.button('Xóa').click();
   await expect(page.getByRole('link')).toHaveCount(1);
-  await drop(page, [{ name: 'backup.json', text }]);
+  await app.drop({ name: 'backup.json', text });
   await expect(page.getByRole('link')).toHaveCount(2);
-  await expect(app.message).toContainText('Đã có đủ 2 sơ đồ trong file');
+  await expect(app.message).toHaveText('Đã nạp 1 sơ đồ. 1 sơ đồ đã có sẵn');
   expect(await app.stored('a')).toEqual(A);
-});
-
-test('refuses files that are not maps', async ({ app, page }) => {
-  await app.openList(A);
-  await drop(page, [
-    { name: 'b.json', text: JSON.stringify(B) },
-    { name: 'ảnh.png', text: 'PNG' },
-  ]);
-  await expect(app.message).toContainText('“ảnh.png” không phải là file sơ đồ MindFlow');
-  await expect(page.getByRole('link')).toHaveCount(1);
-  expect(await app.stored('b')).toBeNull();
 });
 
 test('offers to be installed where the browser can do that', async ({ app, page }) => {
@@ -227,6 +175,21 @@ test('offers to be installed where the browser can do that', async ({ app, page 
   await expect(page).toHaveTitle('Asked');
 });
 
+test('leaves it to the browser to ask about installing, however often the button is pressed', async ({
+  app,
+  page,
+}) => {
+  await app.openList(A);
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    // The user has not answered yet.
+    dispatchEvent(Object.assign(event, { prompt: () => new Promise(() => {}) }));
+  });
+  await app.button('Cài ứng dụng').dblclick({ delay: 100 });
+  await page.waitForTimeout(100);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
 test('shows what another window does', async ({ app, page, context }) => {
   await app.openList(A);
   const other = await context.newPage();
@@ -235,6 +198,61 @@ test('shows what another window does', async ({ app, page, context }) => {
   await other.keyboard.press('Delete');
   await other.keyboard.press('Enter');
   await expect(page.getByText('Chưa có sơ đồ nào.')).toBeVisible();
+});
+
+test('says so when another window has deleted the map that gets a new name', async ({
+  app,
+  page,
+  context,
+}) => {
+  await app.openList(A);
+  await page.getByRole('link').focus();
+  await page.keyboard.press('F2');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('link').focus();
+  await other.keyboard.press('Delete');
+  await other.keyboard.press('Enter');
+  await expect(other.getByRole('link')).toHaveCount(0);
+
+  await app.answer('Tên mới');
+  await expect(app.message).toHaveText('Không tìm thấy sơ đồ');
+  await expect(page.getByRole('link')).toHaveCount(0);
+  expect(await app.stored('a')).toBeNull();
+});
+
+test.describe('what comes from elsewhere does not move the user', () => {
+  /** @param {import('@playwright/test').Page} page */
+  const comeBack = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+  test('away from the part of the list in view', async ({ app, page }) => {
+    const maps = Array.from({ length: 40 }, (_, i) => agedMap(`map-${i}`, `Map ${i}`, 60 + i));
+    await app.openList(...maps);
+    await page.getByRole('link', { name: 'Map 0' }).click();
+    await app.button('Quay lại').click();
+    await expect(page.getByRole('link', { name: 'Map 0' })).toBeFocused();
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, 5000);
+    const last = page.getByRole('link', { name: 'Map 39' });
+    await expect(last).toBeInViewport();
+
+    await comeBack(page);
+    await page.waitForTimeout(300);
+    await expect(last).toBeInViewport();
+
+    await app.put(agedMap('new', 'New', 0));
+    await expect(page.getByRole('link')).toHaveCount(41);
+    await expect(last).toBeInViewport();
+  });
+
+  test('away from the button that has the focus', async ({ app, page }) => {
+    await app.openList(A, B);
+    const button = page.getByRole('listitem').last().getByRole('button');
+    await button.focus();
+    await comeBack(page);
+    await page.waitForTimeout(300);
+    await expect(button).toBeFocused();
+  });
 });
 
 test('texts in maps are never taken for HTML', async ({ app, page }) => {

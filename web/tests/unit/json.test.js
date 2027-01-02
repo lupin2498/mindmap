@@ -111,6 +111,14 @@ test('rejects anything else', () => {
   }
 });
 
+test('rejects more levels than can be stored', () => {
+  const withLevels = (levels) =>
+    `{"id":"x","title":"T","root":${Array.from({ length: levels }, (_, i) => `{"id":"${i}","children":[`).join('')}${']}'.repeat(levels)}}`;
+
+  assert.equal(mapsFromJson(withLevels(500)).length, 1);
+  assert.throws(() => mapsFromJson(withLevels(501)), NotAMapError);
+});
+
 test('a backup brings back every map', () => {
   const maps = [sampleMap(), only(ANDROID_MAP)];
 

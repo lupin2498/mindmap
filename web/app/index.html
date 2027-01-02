@@ -32,6 +32,7 @@
     <main id="list-page" class="page" hidden>
       <header class="toolbar">
         <h1 data-text="maps_title"></h1>
+        <button id="load" type="button" class="icon-button" data-command="load"></button>
         <button id="language" type="button" class="text-button" data-text="other_language"></button>
         <button id="list-more" type="button" class="icon-button" data-command="more"></button>
       </header>
@@ -42,7 +43,10 @@
           <button id="install" type="button" class="primary-button"></button>
         </section>
         <ul id="maps"></ul>
-        <p id="empty-hint" data-text="empty_hint" hidden></p>
+        <div id="empty-hint" hidden>
+          <p data-text="empty_hint"></p>
+          <button id="load-first" type="button" class="text-button" data-text="load_maps"></button>
+        </div>
       </div>
       <button type="button" class="floating-button" data-command="create"></button>
     </main>

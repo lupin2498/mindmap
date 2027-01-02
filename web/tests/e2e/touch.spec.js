@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import { sampleMap } from '../unit/maps.js';
-import { expect, test } from './app.js';
+import { agedMap, expect, test } from './app.js';
 
 /** @import { CDPSession, Page } from '@playwright/test' */
 
@@ -56,6 +56,33 @@ test('the buttons do all the work', async ({ app, page }) => {
   await expect(page.getByRole('link')).toHaveText('Trên điện thoại9 chủ đề · vừa xong');
 });
 
+test('goes straight to the files to load maps', async ({ app, page }) => {
+  await app.openList();
+  const maps = [agedMap('a', 'Sơ đồ A', 1), agedMap('b', 'Sơ đồ B', 120)];
+  for (const [index, button] of [page.locator('#load-first'), page.locator('#load')].entries()) {
+    const chooser = page.waitForEvent('filechooser');
+    await button.tap();
+    await (
+      await chooser
+    ).setFiles({ name: 'tải về', mimeType: '', buffer: Buffer.from(JSON.stringify(maps[index])) });
+    await expect(page).toHaveTitle(`${maps[index].title} - MindFlow`);
+    await app.button('Quay lại').tap();
+    await expect(page.getByRole('link')).toHaveCount(index + 1);
+  }
+});
+
+test('asks for files only once after a double tap', async ({ app, page }) => {
+  await app.openList();
+  let count = 0;
+  page.on('filechooser', () => count++);
+  const button = await page.locator('#load').boundingBox();
+  const [x, y] = button ? [button.x + button.width / 2, button.y + button.height / 2] : [0, 0];
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(300);
+  expect(count).toBe(1);
+});
+
 test('nothing is cut off, whichever way the phone is held', async ({ app, page }) => {
   await app.open(sampleMap());
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
@@ -71,6 +98,21 @@ test('nothing is cut off, whichever way the phone is held', async ({ app, page }
     const { left, right, top, bottom } = await app.rectOf('root');
     expect(left > 0 && right < size.width && top > 0 && bottom < size.height).toBe(true);
   }
+});
+
+test('two taps on “Xóa” in the menu of a map only ask', async ({ app, page }) => {
+  // In a window of this height, the button that deletes comes up where the menu had its item.
+  await page.setViewportSize({ width: 390, height: 420 });
+  await app.openList(agedMap('a', 'Sơ đồ A', 1));
+  await page.getByRole('listitem').getByRole('button').tap();
+  const item = await app.menuItem('Xóa').boundingBox();
+  const [x, y] = item ? [item.x + item.width - 40, item.y + item.height / 2] : [0, 0];
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByText('Hành động này không thể hoàn tác.')).toBeVisible();
+
+  await app.button('Xóa').tap();
+  await expect(page.getByRole('link')).toHaveCount(0);
 });
 
 test.describe('on an iPhone', () => {

@@ -248,9 +248,32 @@ button:disabled::before {
   }
 }
 
+@media (min-width: 600px) {
+  #load {
+    display: flex;
+    gap: 8px;
+    padding: 0 14px;
+    font-weight: 600;
+  }
+
+  #load .caption {
+    display: block;
+  }
+}
+
 @media (max-width: 399px) {
   .toolbar .if-room {
     display: none;
+  }
+
+  #list-page h1 {
+    margin: 0 6px;
+    font-size: 17px;
+  }
+
+  #language {
+    min-width: 0;
+    padding: 0 10px;
   }
 }
 
@@ -262,7 +285,9 @@ button:disabled::before {
 /* The list of maps. */
 
 .scroller {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   overflow-y: auto;
   padding: 16px calc(20px + var(--safe-right)) calc(98px + var(--safe-bottom)) calc(20px + var(--safe-left));
 }
@@ -329,17 +354,23 @@ button:disabled::before {
 }
 
 #empty-hint {
-  position: absolute;
-  inset: 0;
   display: grid;
+  flex: 1 0 auto;
   place-content: center;
-  padding: 24px;
+  padding: 24px 0;
   color: var(--subtle-text);
   font-size: 16px;
   line-height: 26px;
   text-align: center;
   white-space: pre-line;
-  pointer-events: none;
+}
+
+#load-first {
+  justify-self: center;
+  margin-top: 20px;
+  border: 1px solid var(--outline);
+  background: var(--surface);
+  font-size: 14px;
 }
 
 #empty-hint[hidden],
@@ -348,9 +379,9 @@ button:disabled::before {
 }
 
 #install-offer {
-  z-index: 1;
   flex-wrap: wrap;
   justify-content: flex-end;
+  width: 100%;
   max-width: 672px;
   margin: 0 auto 16px;
   padding-bottom: 16px;
@@ -504,7 +535,7 @@ button:disabled::before {
   display: none;
 }
 
-/* Dialogs and menus. */
+/* Dialogs and menus. Their size is not in vh, which on phones counts what the address bar covers. */
 
 dialog {
   border: 0;
@@ -514,8 +545,8 @@ dialog {
 
 .dialog {
   width: 448px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 32px);
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
   padding: 22px 24px 18px;
   border-radius: 20px;
   box-shadow: 0 6px 28px rgb(0 0 0 / 0.35);
@@ -572,6 +603,17 @@ dialog {
   opacity: 1;
 }
 
+.dialog p + p {
+  margin-top: 12px;
+}
+
+.copy-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
 .dialog ol {
   margin: 0;
   padding-left: 22px;
@@ -586,6 +628,7 @@ dialog {
 
 .dialog-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
@@ -631,8 +674,8 @@ dialog {
 .menu {
   position: fixed;
   min-width: 180px;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
   margin: 0;
   padding: 6px 0;
   border: 1px solid var(--outline);

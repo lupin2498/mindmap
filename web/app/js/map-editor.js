@@ -1,3 +1,4 @@
+import { isSameContent } from './json.js';
 import { countTopics, findParent, findTopic, newId, newTopic } from './model.js';
 
 /** @import { Link, MindMap, Topic } from './model.js' */
@@ -48,7 +49,9 @@ export class MapEditor {
    */
   addChild(parentId, text) {
     const child = newTopic(text);
-    this.#editTopic(parentId, ({ children }) => ({ collapsed: false, children: [...children, child] }));
+    const { root } = this.#map;
+    const parent = findTopic(root, parentId) ?? root;
+    this.#editTopic(parent.id, ({ children }) => ({ collapsed: false, children: [...children, child] }));
     return child.id;
   }
 
@@ -186,12 +189,12 @@ export class MapEditor {
   }
 
   /**
-   * Takes over what another window has saved, as an undo step. Does not report a change, because there is nothing
-   * to save.
+   * Takes over what another window has saved, as an undo step unless only the name is new. Does not report a
+   * change, because there is nothing to save.
    * @param {MindMap} map
    */
   takeOver(map) {
-    this.#remember();
+    if (!isSameContent({ ...map, title: this.#map.title }, this.#map)) this.#remember();
     this.#map = map;
   }
 

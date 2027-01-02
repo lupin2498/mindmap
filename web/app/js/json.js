@@ -4,6 +4,9 @@ import { AUTO_COLOR, newId } from './model.js';
 
 /** @import { Link, MindMap, Topic } from './model.js' */
 
+/** Browsers cannot store maps with many more levels than this, which no app makes anyway. */
+const MAX_LEVELS = 500;
+
 /** The text is not a MindFlow map. */
 export class NotAMapError extends Error {}
 
@@ -63,12 +66,22 @@ export function fromPlain(value) {
 export function mapsFromJson(json) {
   try {
     const value = JSON.parse(json);
-    return Array.isArray(value?.maps) ? value.maps.map(fromPlain) : [fromPlain(value)];
+    /** @type {MindMap[]} */
+    const maps = Array.isArray(value?.maps) ? value.maps.map(fromPlain) : [fromPlain(value)];
+    if (maps.some(({ root }) => levelsOf(root) > MAX_LEVELS)) throw new NotAMapError('Too many levels.');
+    return maps;
   } catch (error) {
-    // Broken JSON, or topics nested so deeply that no app made them.
+    // Broken JSON, or more levels than can even be counted.
     throw error instanceof NotAMapError ? error : new NotAMapError(String(error));
   }
 }
+
+/**
+ * @param {Topic} topic
+ * @returns {number}
+ */
+const levelsOf = ({ children }) =>
+  children.reduce((levels, child) => Math.max(levels, 1 + levelsOf(child)), 1);
 
 /** @param {readonly MindMap[]} maps */
 export const backupToJson = (maps) => JSON.stringify({ app: 'MindFlow', maps: maps.map(toPlain) });

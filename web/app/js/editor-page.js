@@ -1,5 +1,6 @@
 import { canShare, deliver, fileName, share } from './files.js';
 import { t } from './i18n.js';
+import { isSameContent } from './json.js';
 import { saveMapFile } from './list-page.js';
 import { MapEditor } from './map-editor.js';
 import { MapView } from './map-view.js';
@@ -9,8 +10,10 @@ import {
   bindCommands,
   byId,
   confirmLoss,
+  DOUBLE_CLICK_TIME,
   errorText,
   hideMessage,
+  isDialogOpen,
   pickColor,
   pressedKeys,
   showMenu,
@@ -38,6 +41,9 @@ export class EditorPage {
 
   #savedAt = 0;
   #isDirty = false;
+  #isDrawingPicture = false;
+  /** How many letters the user has typed although no text box is open. */
+  #letterCount = 0;
   /** @type {Promise<boolean> | null} */
   #saving = null;
 
@@ -60,7 +66,7 @@ export class EditorPage {
   });
 
   #commands = {
-    back: command('back', 'back', '', () => this.#leave()),
+    back: command('back', 'back', 'Alt+←', () => this.#leave()),
     undo: command('undo', 'undo', 'Ctrl+Z', () => this.#editor?.undo()),
     redo: command('redo', 'redo', 'Ctrl+Y', () => this.#editor?.redo()),
     arrange: command('auto_arrange', 'arrange', '', () => this.#editor?.autoArrange()),
@@ -105,6 +111,8 @@ export class EditorPage {
     'Ctrl+_': this.#commands.zoomOut.run,
     'Ctrl+E': this.#commands.export.run,
     'Ctrl+S': () => this.#reportSaved(),
+    // Browsers go back on their own, but not always to the list, and not on a Mac.
+    'Alt+ArrowLeft': this.#commands.back.run,
   };
 
   /**
@@ -119,6 +127,7 @@ export class EditorPage {
     // Clicking a button leaves the keyboard focus on the map.
     this.#page.addEventListener('mousedown', (event) => {
       if (event.target !== this.#canvas) event.preventDefault();
+      this.#letterCount = 0;
     });
   }
 
@@ -152,31 +161,49 @@ export class EditorPage {
   }
 
   close() {
-    this.view.endLinking();
+    this.#isDirty = false; // What is unsaved by now has been given up.
+    this.view.stop();
     this.#editor = null;
+  }
+
+  /** @returns {Promise<boolean>} Whether nothing is left to save, maybe after one more try. */
+  async saveChanges() {
+    return !this.hasUnsavedChanges || this.#save();
   }
 
   /** Asks before leaving would lose changes, which only happens if they could not be saved. */
   async canLeave() {
-    return (
-      !this.hasUnsavedChanges ||
-      (await this.#save()) ||
-      confirmLoss(t('app_name'), t('discard_confirm'), t('discard'))
-    );
+    return (await this.saveChanges()) || confirmLoss(t('app_name'), t('discard_confirm'), t('discard'));
   }
 
-  /** Takes over what another window has changed in this map. */
+  /** Takes over what another window has changed in this map. @returns {Promise<void>} */
   async refresh() {
+    await this.#saving; // That may be older than what the other window saved.
     const editor = this.#editor;
     const map = editor?.map;
-    if (!editor || !map || this.hasUnsavedChanges) return;
+    if (!editor || !map || this.#isDirty) return;
     const stored = await this.#store.load(map.id).catch(console.warn);
     // Deleted elsewhere: the next change here brings it back.
-    if (!stored || stored.updatedAt === this.#savedAt) return;
-    if (editor !== this.#editor || editor.map !== map || this.hasUnsavedChanges) return;
-    this.#savedAt = stored.updatedAt;
-    editor.takeOver(stored);
+    if (!stored || editor !== this.#editor) return;
+    // Windows can save in the same millisecond.
+    if (stored.updatedAt === this.#savedAt && isSameContent(stored, map)) return;
+    // Something has changed here meanwhile, maybe to a version that is older than the one just read.
+    if (editor.map !== map || this.hasUnsavedChanges) return this.refresh();
+    this.takeOver(stored);
+  }
+
+  /**
+   * Goes on with the version that has just been stored in place of the open map.
+   * @param {MindMap} map Ignored unless it is the open one.
+   */
+  takeOver(map) {
+    if (map.id !== this.mapId) return;
+    // A change of the old version meanwhile is on its way to the store, where it would replace the new one.
+    const isReplaced = this.hasUnsavedChanges;
+    this.#savedAt = map.updatedAt;
+    this.#open.takeOver(map);
     this.#show();
+    if (isReplaced) this.#save();
   }
 
   get #open() {
@@ -247,12 +274,20 @@ export class EditorPage {
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
     // The Enter that closed a dialog still arrives here, but has done its work.
-    if (this.#page.hidden || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (this.#page.hidden || event.defaultPrevented || isDialogOpen()) return;
     const keys = pressedKeys(event);
     const run = this.#keys[keys];
+    // UniKey and others put the signs on Vietnamese letters by taking them back with Backspace and typing them again.
+    // They do so without a text box too, which must not delete the topic.
+    if (keys === 'Backspace' && this.#letterCount > 0) {
+      this.#letterCount--;
+      return;
+    }
+    if (run) this.#letterCount = 0;
+    else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) this.#letterCount++;
     // Buttons need Enter, Space and Tab for themselves.
     const isOnButton = event.target instanceof HTMLButtonElement;
-    if (!run || (isOnButton && !keys.startsWith('Ctrl+'))) return;
+    if (!run || (isOnButton && !/^(Ctrl|Alt)\+/.test(keys))) return;
     event.preventDefault();
     if (!event.repeat || REPEATED_KEYS.test(keys)) run();
   }
@@ -372,9 +407,15 @@ export class EditorPage {
   }
 
   async #export() {
+    if (this.#isDrawingPicture) return; // A huge map takes a while, and people press again or leave.
     try {
-      const picture = await this.view.toPng();
-      const file = new File([picture], fileName(this.#open.map.title, 'png'), { type: 'image/png' });
+      const name = fileName(this.#open.map.title, 'png');
+      this.#isDrawingPicture = true;
+      const picture = await this.view.toPng().finally(() => {
+        // A small map is drawn before the second click of a double click, which does not ask for one more.
+        setTimeout(() => (this.#isDrawingPicture = false), DOUBLE_CLICK_TIME);
+      });
+      const file = new File([picture], name, { type: 'image/png' });
       const isDownload = await deliver(file);
       if (!isDownload) return;
       const action = canShare(file) ? { text: t('share'), run: () => void share(file) } : undefined;

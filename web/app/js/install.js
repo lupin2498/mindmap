@@ -35,7 +35,8 @@ export async function install() {
   const current = question;
   question = null; // Works only once. Browsers send a new one if the user declines.
   if (current) await current.prompt();
-  else await showInstallSteps();
+  // Elsewhere, this is the second click of a double click, and the browser is asking already.
+  else if (isAppleTouch) await showInstallSteps();
 }
 
 /** @type {ServiceWorkerRegistration | null} */

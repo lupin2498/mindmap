@@ -3,6 +3,7 @@ import { badgeAt, dropTargetAt, edgeAt, linkAt, topicAt } from './hit-test.js';
 import { layOut } from './layout.js';
 import { CANVAS_COLOR, MapRenderer } from './map-renderer.js';
 import { nextTopic } from './topic-navigator.js';
+import { isDialogOpen } from './ui.js';
 import { Viewport } from './viewport.js';
 
 /** @import { Point, Rect } from './geometry.js' */
@@ -114,9 +115,10 @@ export class MapView {
     canvas.addEventListener('wheel', (event) => this.#onWheel(event), { passive: false });
     canvas.addEventListener('keydown', () => (this.#input = 'keyboard'));
     // Without this, browsers send a click after each tap, which would press what a dialog has put in its place.
-    for (const type of ['touchstart', 'touchend']) {
-      canvas.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-    }
+    // They complain about attempts to stop a touch while another finger scrolls.
+    const stop = (/** @type {TouchEvent} */ event) => event.cancelable && event.preventDefault();
+    canvas.addEventListener('touchstart', stop, { passive: false });
+    canvas.addEventListener('touchend', stop, { passive: false });
 
     new ResizeObserver(() => this.#onResize()).observe(canvas);
     // Fires as well when the window moves to a screen with another scale.
@@ -156,9 +158,14 @@ export class MapView {
     this.#layout = layOut(map.root, this.#renderer.text);
     this.#clicks = 0;
     this.#lastTap = null;
+    this.stop();
+    this.#select(this.#topicId, this.#linkId);
+  }
+
+  /** Ends whatever the user is in the middle of. */
+  stop() {
     this.endLinking();
     this.#endGesture();
-    this.#select(this.#topicId, this.#linkId);
   }
 
   /** @param {string | null} id */
@@ -233,7 +240,7 @@ export class MapView {
   }
 
   /** The whole map as a PNG file, whatever part of it is on screen. */
-  toPng() {
+  async toPng() {
     if (!this.#layout || !this.#map) throw new Error('No map is open.');
     return this.#renderer.toPng(this.#layout, this.#map.links);
   }
@@ -288,6 +295,10 @@ export class MapView {
 
     if (event.pointerType !== 'touch') this.#trackLink(at);
     if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (event.buttons === 0 && !gesture.isFinger) {
+      this.#endGesture(); // The button went up where the browser did not see it.
+      return;
+    }
 
     const { dragDistance } = gesture.isFinger ? FINGER : PRECISE;
     if (
@@ -320,6 +331,8 @@ export class MapView {
     this.#endGesture();
 
     const { kind, box, target, grabbedAt } = gesture;
+    // If a key has opened a dialog since the press began, only a dragged topic is still to be put down.
+    if (isDialogOpen() && kind !== 'drag') return;
     const at = this.#positionOf(event);
     if (kind === 'press') {
       this.#tap(at, event.timeStamp, gesture.isFinger);

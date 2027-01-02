@@ -9,27 +9,19 @@
  * @returns {TopicBox | null} Null if there is no topic that way.
  */
 export function nextTopic(layout, from, direction) {
-  const y = from.rect.center.y;
-  /** @param {TopicBox} box */
-  const offset = (box) => box.rect.center.y - y;
-
   if (direction === 'up' || direction === 'down') {
-    // Up and down run through the whole column, across neighbouring branches.
-    const column = layout.boxes.filter(
-      (box) =>
-        box !== from &&
-        box.depth === from.depth &&
-        box.side === from.side &&
-        offset(box) > 0 === (direction === 'down'),
-    );
-    return nearest(column, offset);
+    // Up and down run through the whole column, across neighbouring branches and past topics at the same height.
+    const column = layout.boxes
+      .filter((box) => box.depth === from.depth && box.side === from.side)
+      .sort((a, b) => a.rect.center.y - b.rect.center.y);
+    return column[column.indexOf(from) + (direction === 'down' ? 1 : -1)] ?? null;
   }
 
   const side = direction === 'right' ? 1 : -1;
   if (from.side === -side) return from.parent;
   return nearest(
     from.children.filter((box) => box.side === side),
-    offset,
+    (box) => box.rect.center.y - from.rect.center.y,
   );
 }
 

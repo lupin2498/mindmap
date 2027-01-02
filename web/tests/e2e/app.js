@@ -1,10 +1,24 @@
 import { test as base, expect } from '@playwright/test';
 import { findTopic } from '../../app/js/model.js';
+import { sampleMap } from '../unit/maps.js';
 
 export { expect };
 
-/** @import { Page } from '@playwright/test' */
+/** @import { FileChooser, Page } from '@playwright/test' */
 /** @import { MindMap } from '../../app/js/model.js' */
+
+/**
+ * @param {string} id
+ * @param {string} title
+ * @param {number} age In minutes.
+ * @returns {MindMap}
+ */
+export const agedMap = (id, title, age) => ({
+  ...sampleMap(),
+  id,
+  title,
+  updatedAt: Date.now() - age * 60_000,
+});
 
 /** Drives the app in one browser window. */
 export class App {
@@ -63,6 +77,60 @@ export class App {
     );
   }
 
+  /** Lets the page hear late that its next change is stored, as on a busy device. */
+  async delayNextSaved() {
+    await this.page.evaluate(() => {
+      const { set } = /** @type {PropertyDescriptor} */ (
+        Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')
+      );
+      let isFirst = true;
+      Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+        set(listener) {
+          const delay = isFirst ? 600 : 0;
+          isFirst = false;
+          set?.call(this, () => setTimeout(listener, delay));
+        },
+      });
+    });
+  }
+
+  /**
+   * Makes the app wait for the stored maps, like on a busy device: what it asks for from now on has its turn
+   * after `release`, in the same order.
+   * @returns {Promise<() => Promise<void>>} `release`
+   */
+  async holdStore() {
+    const hold = await this.page.evaluateHandle(async () => {
+      /** @type {IDBDatabase} */
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('mindflow');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const transaction = database.transaction('maps', 'readwrite');
+      const done = new Promise((resolve) => (transaction.oncomplete = resolve));
+      let isHeld = true;
+      // A transaction lasts for as long as there are requests in it.
+      const keepOpen = () => {
+        if (isHeld) transaction.objectStore('maps').count().onsuccess = keepOpen;
+      };
+      keepOpen();
+      return {
+        async release() {
+          isHeld = false;
+          await done;
+          database.close();
+        },
+      };
+    });
+    return () => hold.evaluate(({ release }) => release());
+  }
+
+  /** Whether the browser would ask before it closes the window. */
+  async asksBeforeClosing() {
+    return this.page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  }
+
   /** Waits until the topic is stored with these values. @param {string} id @param {Record<string, unknown>} values */
   async expectTopic(id, values) {
     await expect.poll(async () => findTopic((await this.stored('sample-id')).root, id)).toMatchObject(values);
@@ -77,18 +145,19 @@ export class App {
       .toEqual(children);
   }
 
-  /** Where a topic is in the window. @param {string} topicId */
+  /** Where a topic is in the window, as soon as its map is open. @param {string} topicId */
   async rectOf(topicId) {
-    const rect = await this.page.evaluate(
-      async ([script, id]) => {
+    const script = await this.script('main.js');
+    const rectOf = () =>
+      this.page.evaluate(async ([script, id]) => {
         const { editor } = await import(script);
         const { left, top, width, height } = editor.view.screenRectOf(id) ?? {};
         return { left, top, right: left + width, bottom: top + height };
-      },
-      /** @type {const} */ ([await this.script('main.js'), topicId]),
-    );
-    expect(rect.left, `"${topicId}" should be on the map`).toEqual(expect.any(Number));
-    return rect;
+      }, /** @type {const} */ ([script, topicId]));
+    await expect
+      .poll(async () => (await rectOf()).left, { message: `"${topicId}" should be on the map` })
+      .toEqual(expect.any(Number));
+    return rectOf();
   }
 
   /** The middle of a topic in the window. @param {string} topicId */
@@ -136,6 +205,38 @@ export class App {
     await box.fill(text);
     await this.page.locator('dialog .primary-button').click();
     await expect(this.page.locator('dialog')).toHaveCount(0);
+  }
+
+  /** Chooses files to load. @param {Parameters<FileChooser['setFiles']>[0]} files */
+  async chooseFiles(files) {
+    await this.page.locator('#load').click();
+    await this.#pick('Chọn file', files);
+  }
+
+  /** Chooses a folder to load. @param {string} path */
+  async chooseFolder(path) {
+    await this.page.locator('#load').click();
+    await this.#pick('Chọn thư mục', path);
+  }
+
+  /** @param {string} button @param {Parameters<FileChooser['setFiles']>[0]} files */
+  async #pick(button, files) {
+    const chooser = this.page.waitForEvent('filechooser');
+    await this.button(button).click();
+    const isDone = (await chooser).setFiles(files);
+    // For a folder, Playwright waits for an event that it sometimes misses in WebKit.
+    if (typeof files === 'string') isDone.catch(() => {});
+    else await isDone;
+  }
+
+  /** Drops files onto the page. @param {...{ name: string, text: string }} files */
+  async drop(...files) {
+    await this.page.evaluate((list) => {
+      const dataTransfer = new DataTransfer();
+      for (const { name, text } of list) dataTransfer.items.add(new File([text], name));
+      const options = { dataTransfer, bubbles: true, cancelable: true };
+      for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, options));
+    }, files);
   }
 
   /** @param {string} name */

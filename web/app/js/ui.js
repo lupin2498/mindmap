@@ -1,17 +1,20 @@
 /* Parts of the interface that every page uses: texts and icons of buttons, messages, dialogs and menus. */
 
 import { clamp } from './geometry.js';
-import { getLanguage, t } from './i18n.js';
+import { getLanguage, relativeTime, t } from './i18n.js';
 import { icon } from './icons.js';
 import { BRANCH_COLORS } from './layout.js';
-import { AUTO_COLOR } from './model.js';
+import { AUTO_COLOR, countTopics } from './model.js';
 
 /** @import { Point } from './geometry.js' */
 /** @import { TextKey } from './i18n.js' */
 /** @import { IconName } from './icons.js' */
+/** @import { MindMap } from './model.js' */
 
 const MESSAGE_TIME = 3500;
 const ACTION_MESSAGE_TIME = 8000;
+/** Windows takes two clicks within this time as a double click. */
+export const DOUBLE_CLICK_TIME = 500;
 const MENU_MARGIN = 8;
 
 /**
@@ -45,8 +48,11 @@ export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
+/** Where MindFlow for Windows keeps its maps. */
+const WINDOWS_FOLDER = String.raw`%APPDATA%\MindFlow\maps`;
+
 /** @param {string} keys Such as "Ctrl+Z". */
-const shortcutText = (keys) => (isMac ? keys.replace('Ctrl+', '⌘') : keys);
+const shortcutText = (keys) => (isMac ? keys.replace('Ctrl+', '⌘').replace('Alt+', '⌥') : keys);
 
 /**
  * Something the user can do, as a button or in a menu.
@@ -151,6 +157,12 @@ export function hideMessage() {
 /** @param {unknown} error */
 export const errorText = (error) => (error instanceof Error ? error.message || error.name : String(error));
 
+/** What tells versions of a map apart: its size and age. @param {MindMap} map */
+export function mapDetails({ root, updatedAt }) {
+  const [count, age] = [countTopics(root), relativeTime(updatedAt)];
+  return count === 1 ? t('one_topic', age) : t('topics_count', count, age);
+}
+
 /**
  * @param {string} heading
  * @param {Node[]} body
@@ -174,6 +186,9 @@ function showDialog(heading, body, buttons, className = 'dialog') {
   return openModal(dialog);
 }
 
+/** What the open dialogs and menus will answer. @type {Set<Promise<unknown>>} */
+const answers = new Set();
+
 /**
  * @param {HTMLDialogElement} dialog
  * @returns {Promise<string | null>}
@@ -181,12 +196,26 @@ function showDialog(heading, body, buttons, className = 'dialog') {
 function openModal(dialog) {
   document.body.append(dialog);
   dialog.showModal();
-  return new Promise((resolve) => {
-    dialog.onclose = () => {
+  /** @type {Promise<string | null>} */
+  const answer = new Promise((resolve) => {
+    // The close event can come a frame later. What the user does until then would overtake the answer.
+    const observer = new MutationObserver(() => {
       dialog.remove();
       resolve(dialog.returnValue || null);
-    };
+    });
+    observer.observe(dialog, { attributeFilter: ['open'] });
   });
+  answers.add(answer);
+  answer.then(() => answers.delete(answer));
+  return answer;
+}
+
+/** Whether keys are for a dialog or menu. */
+export const isDialogOpen = () => document.querySelector('dialog[open]') !== null;
+
+/** Waits until the user has answered all dialogs and menus. */
+export async function dialogClosed() {
+  while (answers.size > 0) await Promise.all(answers);
 }
 
 /** @param {string} value @param {string} text @param {string} className */
@@ -224,8 +253,9 @@ export async function askText({ heading, hint, text, ok, isMultiline = false }) 
     box.rows = 1;
     box.oninput = grow;
     box.onkeydown = (event) => {
-      // Input methods for Vietnamese, Chinese and others use Enter to finish a word.
-      if (event.key !== 'Enter' || event.isComposing) return;
+      // Input methods for Vietnamese, Chinese and others use Enter to finish a word. Safari has finished it before
+      // it tells of the key, and marks the key with this code.
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
       // A touch keyboard has no Shift+Enter, so there Enter is the only way to a new line.
       const isNewLine = isTouch() ? !event.ctrlKey && !event.metaKey : event.shiftKey;
       if (isNewLine) return;
@@ -253,6 +283,9 @@ export async function askText({ heading, hint, text, ok, isMultiline = false }) 
 export async function confirmLoss(heading, question, action) {
   const okButton = submitButton('ok', action, 'primary-button danger');
   okButton.autofocus = true;
+  // The second click of a double click on what asks the question can come down on this button.
+  okButton.style.pointerEvents = 'none';
+  setTimeout(() => (okButton.style.pointerEvents = ''), DOUBLE_CLICK_TIME);
   return (
     (await showDialog(heading, [element('p', { textContent: question })], [cancelButton(), okButton])) !==
     null
@@ -260,21 +293,53 @@ export async function confirmLoss(heading, question, action) {
 }
 
 /**
- * @param {string} heading
- * @param {string} question
- * @param {string} first
- * @param {string} second The safe choice.
+ * @param {{ heading: string, question: string, note: string, first: string, second: string }} question
+ * `second` is the safe choice.
  * @returns {Promise<'first' | 'second' | null>}
  */
-export async function choose(heading, question, first, second) {
+export async function choose({ heading, question, note, first, second }) {
   const secondButton = submitButton('second', second, 'primary-button');
   secondButton.autofocus = true;
   const answer = await showDialog(
     heading,
-    [element('p', { textContent: question })],
+    [element('p', { textContent: question }), element('p', { className: 'note', textContent: note })],
     [cancelButton(), submitButton('first', first, 'text-button'), secondButton],
   );
   return /** @type {'first' | 'second' | null} */ (answer);
+}
+
+/** @returns {Promise<'files' | 'folder' | null>} */
+export async function askWhatToLoad() {
+  const body = [element('p', { textContent: t('load_hint') })];
+  if (/^Win/.test(navigator.platform)) {
+    body.push(element('p', { textContent: t('windows_maps_hint') }), copyBox(WINDOWS_FOLDER));
+  }
+  body.push(element('p', { className: 'note', textContent: t('upload_hint') }));
+  const filesButton = submitButton('files', t('choose_files'), 'primary-button');
+  filesButton.autofocus = true;
+  const answer = await showDialog(t('load_maps'), body, [
+    cancelButton(),
+    submitButton('folder', t('choose_folder'), 'text-button'),
+    filesButton,
+  ]);
+  return /** @type {'files' | 'folder' | null} */ (answer);
+}
+
+/** A text with a button that copies it. @param {string} text */
+function copyBox(text) {
+  const box = element('input', { value: text, readOnly: true });
+  box.setAttribute('aria-label', text);
+  const button = element('button', { type: 'button', className: 'text-button', textContent: t('copy') });
+  button.onclick = async () => {
+    box.select();
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = t('copied');
+    } catch (error) {
+      console.warn('Only Ctrl+C can copy it here:', error);
+    }
+  };
+  return element('div', { className: 'copy-box' }, box, button);
 }
 
 /**
@@ -354,13 +419,20 @@ export async function showMenu(items, at) {
 
   const answer = openModal(menu);
   menu.focus();
-  const { width, height } = menu.getBoundingClientRect();
-  const anchor = at instanceof Element ? at.getBoundingClientRect() : null;
-  const x = anchor ? anchor.right - width : /** @type {Point} */ (at).x;
-  const y = anchor ? anchor.bottom : /** @type {Point} */ (at).y;
-  menu.style.left = `${clamp(x, MENU_MARGIN, innerWidth - width - MENU_MARGIN)}px`;
-  menu.style.top = `${clamp(y, MENU_MARGIN, innerHeight - height - MENU_MARGIN)}px`;
+  const place = () => {
+    menu.style.left = ''; // so that it is as wide as it likes to be
+    const { width, height } = menu.getBoundingClientRect();
+    const anchor = at instanceof Element ? at.getBoundingClientRect() : null;
+    const x = anchor ? anchor.right - width : /** @type {Point} */ (at).x;
+    const y = anchor ? anchor.bottom : /** @type {Point} */ (at).y;
+    menu.style.left = `${clamp(x, MENU_MARGIN, innerWidth - width - MENU_MARGIN)}px`;
+    menu.style.top = `${clamp(y, MENU_MARGIN, innerHeight - height - MENU_MARGIN)}px`;
+  };
+  place();
+  // Or turning a phone could leave the menu outside of the window.
+  addEventListener('resize', place);
 
   const picked = await answer;
+  removeEventListener('resize', place);
   if (picked !== null) items[Number(picked)]?.run();
 }

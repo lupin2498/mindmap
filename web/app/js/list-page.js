@@ -1,17 +1,19 @@
-import { deliver, fileName, isAppleTouch, pickFiles } from './files.js';
-import { relativeTime, t } from './i18n.js';
+import { deliver, fileName, isAppleTouch } from './files.js';
+import { t } from './i18n.js';
 import { canInstall, install, onInstallable } from './install.js';
-import { backupToJson, isSameContent, mapsFromJson, toPlain } from './json.js';
-import { countTopics, newId, newMap } from './model.js';
+import { backupToJson, toPlain } from './json.js';
+import { newMap } from './model.js';
+import { getSetting, setSetting } from './settings.js';
 import {
   askText,
   bindCommands,
   byId,
-  choose,
   confirmLoss,
   element,
   errorText,
   iconButton,
+  isDialogOpen,
+  mapDetails,
   pressedKeys,
   showMenu,
   showMessage,
@@ -31,6 +33,7 @@ export class ListPage {
   #cardList = byId('maps', HTMLUListElement);
   #store;
   #openMap;
+  #loadMaps;
   /** @type {Card[] | null} */
   #cards = null;
 
@@ -38,7 +41,7 @@ export class ListPage {
   #commands = {
     create: { text: 'new_map', icon: 'add', run: () => this.#create() },
     more: { text: 'more_options', icon: 'more', run: () => this.#showMenu() },
-    open: { text: 'open_file', icon: 'open', run: () => this.#openFiles() },
+    load: { text: 'load_maps', icon: 'open', shortcut: 'Ctrl+O', run: () => this.#loadMaps() },
     backUp: { text: 'back_up', icon: 'archive', run: () => this.#backUp() },
     install: { text: 'install', icon: 'install', run: () => this.#install() },
     closeOffer: { text: 'close', icon: 'close', run: () => this.#closeOffer() },
@@ -47,21 +50,16 @@ export class ListPage {
   /**
    * @param {MapStore} store
    * @param {(id: string) => void} openMap
+   * @param {() => void} loadMaps Lets the user choose maps from files.
    */
-  constructor(store, openMap) {
+  constructor(store, openMap, loadMaps) {
     this.#store = store;
     this.#openMap = openMap;
-    this.#page.addEventListener('keydown', (event) => this.#onKeyDown(event));
+    this.#loadMaps = loadMaps;
+    document.addEventListener('keydown', (event) => this.#onKeyDown(event));
+    byId('load-first', HTMLElement).onclick = loadMaps;
     byId('install', HTMLElement).onclick = () => this.#install();
     onInstallable(() => this.#showOffer());
-
-    // Files can be dropped anywhere. Browsers would leave the app and show them otherwise.
-    addEventListener('dragover', (event) => event.preventDefault());
-    addEventListener('drop', (event) => {
-      event.preventDefault();
-      const files = Array.from(event.dataTransfer?.files ?? []);
-      if (!this.#page.hidden && files.length > 0) this.#import(files);
-    });
   }
 
   /** Puts in the texts of the current language. */
@@ -73,9 +71,9 @@ export class ListPage {
 
   /**
    * Shows what is stored now.
-   * @param {string | null} [focusId] The map to put the keyboard focus on; otherwise it stays where it is.
+   * @param {string | null} [focusId] The map to go to; otherwise the list stays where the user has left it.
    */
-  async reload(focusId = this.#focusedCard?.id) {
+  async reload(focusId) {
     /** @type {MindMap[]} */
     let maps;
     try {
@@ -85,16 +83,20 @@ export class ListPage {
       return;
     }
 
-    const cards = maps.map(({ id, title, updatedAt, root }) => {
-      const [count, age] = [countTopics(root), relativeTime(updatedAt)];
-      return { id, title, subtitle: count === 1 ? t('one_topic', age) : t('topics_count', count, age) };
-    });
+    const cards = maps.map((map) => ({ id: map.id, title: map.title, subtitle: mapDetails(map) }));
     if (JSON.stringify(cards) !== JSON.stringify(this.#cards)) {
+      const focusedId = this.#focusedCard?.id;
       this.#cards = cards;
       this.#cardList.replaceChildren(...cards.map((card) => this.#cardElement(card)));
       byId('empty-hint', HTMLElement).hidden = cards.length > 0;
+      this.#focus(focusedId, { preventScroll: true });
     }
-    if (focusId) this.#links[cards.findIndex(({ id }) => id === focusId)]?.focus();
+    if (focusId) this.#focus(focusId);
+  }
+
+  /** @param {string | undefined} id @param {FocusOptions} [options] */
+  #focus(id, options) {
+    this.#links[this.#cards?.findIndex((card) => card.id === id) ?? -1]?.focus(options);
   }
 
   get #links() {
@@ -130,6 +132,7 @@ export class ListPage {
 
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
+    if (this.#page.hidden || isDialogOpen()) return;
     const keys = pressedKeys(event);
     const card = this.#focusedCard;
     if (keys === 'Ctrl+N')
@@ -177,9 +180,7 @@ export class ListPage {
     });
     if (!newTitle || newTitle === title) return;
     await this.#tryChange(async () => {
-      const map = await this.#store.load(id);
-      if (map) await this.#store.save({ ...map, title: newTitle });
-      else showMessage(t('map_not_found'));
+      if (!(await this.#store.rename(id, newTitle))) showMessage(t('map_not_found'));
     });
     await this.reload(id);
   }
@@ -209,55 +210,6 @@ export class ListPage {
     });
   }
 
-  async #openFiles() {
-    this.#import(await pickFiles(byId('file-picker', HTMLInputElement)));
-  }
-
-  /**
-   * Adds the maps in the files to the ones here.
-   * @param {File[]} files
-   */
-  async #import(files) {
-    /** @type {MindMap[]} */
-    const maps = [];
-    for (const file of files) {
-      try {
-        maps.push(...mapsFromJson(await file.text()));
-      } catch (error) {
-        console.warn(error);
-        showMessage(t('not_a_map', file.name));
-        return;
-      }
-    }
-
-    await this.#tryChange(async () => {
-      const different = [];
-      for (const map of maps) {
-        const own = await this.#store.load(map.id);
-        if (!own) await this.#store.put(map);
-        else if (!isSameContent(own, map)) different.push(map);
-      }
-
-      let onlyId = maps.length === 1 ? maps[0].id : null;
-      const answer = different.length === 0 ? 'none' : await askAboutDifferent(different);
-      for (const map of different) {
-        if (answer === 'first') await this.#store.put(map);
-        if (answer !== 'second') continue;
-        const copy = { ...map, id: newId(), title: t('title_from_file', map.title) };
-        await this.#store.put(copy);
-        if (onlyId) onlyId = copy.id;
-      }
-
-      if (onlyId && answer !== null) {
-        this.#openMap(onlyId);
-        return;
-      }
-      await this.reload();
-      const count = maps.length - (answer === null ? different.length : 0);
-      if (count > 0) showMessage(t('maps_opened', count));
-    });
-  }
-
   /** @param {() => Promise<void>} change */
   async #tryChange(change) {
     try {
@@ -269,9 +221,9 @@ export class ListPage {
   }
 
   #showMenu() {
-    const { open, backUp, install: installApp } = this.#commands;
+    const { load, backUp, install: installApp } = this.#commands;
     const items = [
-      open,
+      load,
       ...(this.#cards?.length ? [backUp] : []),
       ...(canInstall() ? [null, installApp] : []),
     ];
@@ -288,27 +240,14 @@ export class ListPage {
       isAppleTouch ? 'install_offer_ios' : 'install_offer',
     );
     byId('install', HTMLElement).textContent = t(isAppleTouch ? 'install_how' : 'install');
-    byId('install-offer', HTMLElement).hidden =
-      !canInstall() || localStorage.getItem(OFFER_CLOSED_KEY) !== null;
+    byId('install-offer', HTMLElement).hidden = !canInstall() || getSetting(OFFER_CLOSED_KEY) !== null;
   }
 
   #closeOffer() {
-    localStorage.setItem(OFFER_CLOSED_KEY, 'true');
+    setSetting(OFFER_CLOSED_KEY, 'true');
     this.#showOffer();
   }
 }
-
-/**
- * @param {MindMap[]} maps
- * @returns {Promise<'first' | 'second' | null>} First: replace the ones here, second: keep both.
- */
-const askAboutDifferent = (maps) =>
-  choose(
-    t('map_differs'),
-    maps.length === 1 ? t('map_differs_question', maps[0].title) : t('maps_differ_question', maps.length),
-    t('replace'),
-    t('keep_both'),
-  );
 
 /** @param {MindMap} map */
 export const saveMapFile = (map) => saveJson(JSON.stringify(toPlain(map)), fileName(map.title, 'json'));
