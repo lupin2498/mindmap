@@ -263,7 +263,8 @@ public sealed class AppTests : IClassFixture<CleanProfile>, IDisposable
         Rect[] cards = Enumerable.Range(0, count).Select(i => app.BoundsOf("Map " + i)).ToArray();
 
         // Where the menu has its item, seen from the click that opens it, and where the question has its button.
-        Point click = CenterOf(cards[0]);
+        // At the top of the page, as a menu at the bottom of the screen opens upwards.
+        Point click = CenterOf(cards.OrderBy(card => card.Top).First());
         Input.RightClick(click);
         Input.Press(Key.Up);
         Vector toItem = FocusedPlace - click;
