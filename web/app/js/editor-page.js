@@ -42,8 +42,8 @@ export class EditorPage {
   #savedAt = 0;
   #isDirty = false;
   #isDrawingPicture = false;
-  /** How many letters the user has typed although no text box is open. */
-  #letterCount = 0;
+  /** Whether the user has typed letters since the last command, although no text box is open. */
+  #isTyping = false;
   /** @type {Promise<boolean> | null} */
   #saving = null;
 
@@ -127,7 +127,7 @@ export class EditorPage {
     // Clicking a button leaves the keyboard focus on the map.
     this.#page.addEventListener('mousedown', (event) => {
       if (event.target !== this.#canvas) event.preventDefault();
-      this.#letterCount = 0;
+      this.#isTyping = false;
     });
   }
 
@@ -277,14 +277,11 @@ export class EditorPage {
     if (this.#page.hidden || event.defaultPrevented || isDialogOpen()) return;
     const keys = pressedKeys(event);
     const run = this.#keys[keys];
-    // UniKey and others put the signs on Vietnamese letters by taking them back with Backspace and typing them again.
-    // They do so without a text box too, which must not delete the topic.
-    if (keys === 'Backspace' && this.#letterCount > 0) {
-      this.#letterCount--;
-      return;
-    }
-    if (run) this.#letterCount = 0;
-    else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) this.#letterCount++;
+    // UniKey and others put the signs on Vietnamese letters by taking them back with Backspace and typing or pasting them
+    // again. They do so without a text box too, which must not delete the topic.
+    if (keys === 'Backspace' && this.#isTyping) return;
+    if (run) this.#isTyping = false;
+    else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) this.#isTyping = true;
     // Buttons need Enter, Space and Tab for themselves.
     const isOnButton = event.target instanceof HTMLButtonElement;
     if (!run || (isOnButton && !/^(Ctrl|Alt)\+/.test(keys))) return;

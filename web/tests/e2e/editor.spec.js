@@ -42,16 +42,28 @@ test('adds and edits topics with the keyboard alone', async ({ app, page }) => {
 });
 
 test('does not delete a topic because UniKey puts signs on letters', async ({ app, page }) => {
+  const press = async (/** @type {string[]} */ ...keys) => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
   await app.open(sampleMap());
   await app.click('b');
   // This is how it makes "ươ" of "uow", except that the last two would have their signs.
-  for (const key of ['u', 'o', 'Backspace', 'Backspace', 'u', 'o']) await page.keyboard.press(key);
+  await press('u', 'o', 'Backspace', 'Backspace', 'u', 'o');
   expect((await app.state()).topicId).toBe('b');
 
-  // Once all letters have been taken back, the next one is for the topic.
-  for (const key of ['Backspace', 'Shift+O', 'Backspace', 'Backspace']) await page.keyboard.press(key);
+  // And "ấ" of "aas" if it is set to use the clipboard, except that it does not type an "x".
+  await app.click('b');
+  await press('a', 'x', 'Backspace', 'Backspace', 'Control+V', 'x', 'Backspace', 'Backspace', 'Control+V');
   expect((await app.state()).topicId).toBe('b');
-  await page.keyboard.press('Backspace');
+
+  // A key or a click that does something to the map ends the typing.
+  await press('ArrowUp', 'ArrowDown', 'Backspace');
+  await app.expectChildren('root', ['a', 'c']);
+  await press('Control+Z');
+  await app.click('b');
+  await press('x');
+  await app.click('b');
+  await press('Backspace');
   await app.expectChildren('root', ['a', 'c']);
 });
 
